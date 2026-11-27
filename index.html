@@ -76,6 +76,9 @@ h1 .n{color:var(--acc)}
 #m3 .m3l.me{background:#e53935;color:#fff;border-color:#e53935;box-shadow:0 2px 8px rgba(229,57,53,.45);cursor:default;margin-top:-9px;z-index:3000!important}
 #m3 .m3l.me::after{content:'';position:absolute;left:50%;bottom:-8px;margin-left:-6px;border:6px solid transparent;border-top:9px solid #e53935;border-bottom:0}
 #m3 .m3l[hidden]{display:none}
+/* 11-27 지금 날씨·시간대 (왼쪽 아래 작게) */
+#m3 .m3wx{position:absolute;left:8px;bottom:8px;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--card);color:var(--sub);border:1px solid var(--line);opacity:.92;pointer-events:none;z-index:1500}
+#m3 .m3wx:empty{display:none}
 /* 11-26 지도 아래 동 단추 줄: 어느 동에 몇 건인지 한눈에, 눌러서 거르기 */
 .dch{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0 2px}
 .dch button{font:inherit;font-size:14px;font-weight:700;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--sub);cursor:pointer}
@@ -289,7 +292,8 @@ function init3d() {
   ctl.minDistance = 260; ctl.maxDistance = 1150; ctl.minPolarAngle = 0.35; ctl.maxPolarAngle = 1.32;
   if (/[?&]top/.test(location.search)) { ctl.minPolarAngle = 0; ctl.maxDistance = 2000; cam.position.set(0, 1050, 1); ctl.target.set(0, 0, 0); box.style.height = '900px'; }   // 점검용: 바로 위에서 (스카이뷰와 비교)
   // 빛: 하늘빛 + 남서쪽 해 (남쪽 벽이 밝게, 그림자는 북동쪽)
-  sc.add(new T.HemisphereLight(0xffffff, DARK ? 0x445544 : 0xc8d2bd, DARK ? 0.5 : 0.62));
+  // 11-27 빛 방향·색·세기는 아래 '시간·날씨'가 지금 해 위치와 날씨로 다시 정함 (이 값은 처음 한 번)
+  const hemi = new T.HemisphereLight(0xffffff, DARK ? 0x445544 : 0xc8d2bd, DARK ? 0.5 : 0.62); sc.add(hemi);
   const sun = new T.DirectionalLight(0xfff4e6, DARK ? 0.65 : 0.8);
   sun.position.set(-180, 320, 260); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 4; sun.shadow.bias = -0.0005;
@@ -317,6 +321,8 @@ function init3d() {
   schoolBox(300, 400, 110, 18, 12, -35, 0x6fbf8a);  // 교사
   flat([[280, 481], [392, 416], [440, 499], [328, 564]], DARK ? 0x5a4a38 : 0xd9c29b, 0.5);   // 운동장
   // 창문 무늬 (벽마다 칸 수를 길이에 맞춤)
+  // 11-27 밤 불빛: 창문 자리만 밝은 두 번째 그림(emissiveMap) — 집마다 켜진 곳이 달라 보이게 3할쯤만, 색도 조금씩 (TV는 푸르스름)
+  const GLOW = [];
   // 외벽 (11-25 로드뷰): 크림색 벽 + 황갈색 띠 + 발코니 난간, 옆벽엔 큰 동 번호
   const wallTex = (cols, floors, num) => {
     const c = document.createElement('canvas'); c.width = cols * 32; c.height = floors * 32 + 24;
@@ -333,7 +339,17 @@ function init3d() {
     }
     if (num) { g.fillStyle = '#9b8f80'; g.font = 'bold ' + Math.round(c.width * .28) + 'px sans-serif'; g.textAlign = 'center'; g.fillText(num, c.width / 2, c.width * .38); }
     g.fillStyle = '#d6cdbf'; g.fillRect(0, c.height - 24, c.width, 24);                 // 1층 기단
-    const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 4; return t;
+    const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 4;
+    const gc = document.createElement('canvas'); gc.width = c.width; gc.height = c.height;
+    const gg = gc.getContext('2d'); gg.fillStyle = '#000'; gg.fillRect(0, 0, gc.width, gc.height);
+    for (let k = 0; k < cols; k++) for (let f = 0; f < floors; f++) {
+      if (num && f < 3) continue;   // 동 번호 자리는 비움
+      if (Math.random() > .32) continue;
+      const r = Math.random(); gg.fillStyle = r < .55 ? '#ffd58a' : r < .85 ? '#fff0cf' : '#bcd6ff';
+      gg.fillRect(k * 32 + 6, f * 32 + 7, 20, 14);
+    }
+    t.g4glow = new T.CanvasTexture(gc); t.g4glow.encoding = T.sRGBEncoding;   // r128 텍스처엔 userData가 없음
+    return t;
   };  const roofMat = new T.MeshStandardMaterial({color: col(DARK ? 0x5d6268 : 0x6f7276), roughness: .9});
   const capMat = new T.MeshStandardMaterial({color: col(DARK ? 0x7a4636 : 0xa4553c), roughness: .8});   // 지붕 위 띠: 잔손 있는 동만 빨강 (11-26 전엔 모든 동이 적갈색이라 다 빨개 보였음)
   const capNo = new T.MeshStandardMaterial({color: col(DARK ? 0x6a6e74 : 0x9aa0a6), roughness: .8}), capOn = new T.MeshStandardMaterial({color: col(0x2f78c4), roughness: .8});
@@ -345,7 +361,11 @@ function init3d() {
   };
   for (const d in BLD) {
     const [cx, cz, L, ang] = BLD[d], fl = FLOORS[d] || 15, H = fl * FL + 2, D = 13;   // 11-26 판상형 깊이: 카카오 지도 윤곽 약 6.5m
-    const mk = (cols, num) => new T.MeshStandardMaterial({map: wallTex(cols, fl, num), roughness: .8});
+    const mk = (cols, num) => {
+      const tx = wallTex(cols, fl, num);
+      const m = new T.MeshStandardMaterial({map: tx, roughness: .8, emissive: 0xffffff, emissiveMap: tx.g4glow, emissiveIntensity: 0});
+      GLOW.push(m); return m;
+    };
     if (TOWER[d]) {   // 탑상형: 세대 칸마다 상자 (앞=남쪽 면에 발코니), 옆벽 한 곳에만 동 번호
       const all = [], caps = [];
       towerBoxes(cx, cz, ang).forEach(([x, z, w, dp], i) => {
@@ -635,8 +655,121 @@ function init3d() {
   const v = new T.Vector3();
   const place = (el, at) => { v.copy(at).project(cam); el.style.transform = 'translate(' + ((v.x + 1) / 2 * box.clientWidth) + 'px,' + ((1 - v.y) / 2 * box.clientHeight) + 'px) translate(-50%,-100%)'; el.style.zIndex = String(Math.round((1 - v.z) * 1000)); };
   ctl.addEventListener('change', () => { M.dirty = true; });
+  // ── 11-27 시간·날씨 (사용자 '시간대에 맞춰 날씨가 바뀌게, 디테일로') ──
+  // 해: 청주 위도·경도로 지금 해 높이·방향 계산 → 빛 방향(그림자 방향·길이)·색(아침·노을은 주황)·세기, 하늘(배경·안개)색
+  // 밤: 달빛(푸르스름, 약하게) + 창문 불빛. 날씨: Open-Meteo(열쇠 없음) 10분마다 — 구름 많으면 해 약하게·그림자 없앰,
+  // 비·눈은 실제로 내림(바람 방향·세기대로 기울어짐), 뇌우는 가끔 번쩍, 안개는 멀리부터 흐리게. 해는 1분마다 다시 계산
+  // 점검용 주소 끝에: ?wx=clear|cloud|rain|snow|fog|storm &hour=19.5 (그 시각·날씨로 보기)
+  const qs = new URLSearchParams(location.search), qWx = qs.get('wx'), qHr = qs.get('hour');
+  const RAD = Math.PI / 180, LAT = 36.613, LON = 127.425;
+  const now = () => { if (qHr === null) return new Date(); const d = new Date(); d.setHours(0, 0, 0, 0); return new Date(d.getTime() + parseFloat(qHr) * 36e5); };
+  const sunAt = d => {   // 해 높이(도)·방위(북=0, 시계 방향, 라디안) — 간단식(오차 1° 안쪽)
+    const n = d.getTime() / 864e5 - 10957.5;
+    const L = (280.46 + .9856474 * n) % 360, g = ((357.528 + .9856003 * n) % 360) * RAD;
+    const lam = (L + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g)) * RAD, eps = (23.439 - 4e-7 * n) * RAD;
+    const ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam)), dec = Math.asin(Math.sin(eps) * Math.sin(lam));
+    const ha = ((18.697374558 + 24.06570982441908 * n) % 24) * 15 * RAD + LON * RAD - ra, la = LAT * RAD;
+    const el = Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(ha));
+    return {el: el / RAD, az: Math.atan2(-Math.sin(ha), Math.tan(dec) * Math.cos(la) - Math.sin(la) * Math.cos(ha))};
+  };
+  const C = h => new T.Color(h), mix = (a, b, k) => C(a).lerp(C(b), Math.min(1, Math.max(0, k)));
+  const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const kindOf = c => c >= 95 ? 'storm' : (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'snow' : (c >= 51 && c <= 67) || (c >= 80 && c <= 82) ? 'rain' : c === 45 || c === 48 ? 'fog' : c === 3 ? 'cloud' : 'clear';
+  const ENV = {kind: 'clear', cloud: 0, wind: 0, wdir: 0, temp: null, got: false, flash: 0, nextFlash: 0, hemiI: .6, anim: false};
+  const wxb = document.createElement('div'); wxb.className = 'm3wx'; box.appendChild(wxb);
+  // 비(짧은 선)·눈(둥근 점): 단지 위 상자 안에서 떨어지고, 바닥에 닿으면 위로 다시
+  const PN = 2400, SPAN = 470, TOP = 380, rnd = () => (Math.random() * 2 - 1) * SPAN;
+  const rg = new T.BufferGeometry(), ra = new Float32Array(PN * 6);
+  for (let i = 0; i < PN; i++) { const x = rnd(), y = Math.random() * TOP, z = rnd(); ra.set([x, y, z, x, y + 14, z], i * 6); }
+  rg.setAttribute('position', new T.BufferAttribute(ra, 3));
+  const rainMat = new T.LineBasicMaterial({color: 0xaebfd0, transparent: true, opacity: .55});
+  const rain = new T.LineSegments(rg, rainMat); rain.frustumCulled = false; rain.visible = false; sc.add(rain);
+  const sgm = new T.BufferGeometry(), sa = new Float32Array(PN * 3);
+  for (let i = 0; i < PN; i++) sa.set([rnd(), Math.random() * TOP, rnd()], i * 3);
+  sgm.setAttribute('position', new T.BufferAttribute(sa, 3));
+  const dot = document.createElement('canvas'); dot.width = dot.height = 32;
+  { const g = dot.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.5, 'rgba(255,255,255,.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); }
+  const snowMat = new T.PointsMaterial({color: 0xffffff, size: 5, map: new T.CanvasTexture(dot), transparent: true, depthWrite: false});
+  const snow = new T.Points(sgm, snowMat); snow.frustumCulled = false; snow.visible = false; sc.add(snow);
+  const wrap = x => x > SPAN ? x - 2 * SPAN : x < -SPAN ? x + 2 * SPAN : x;
+  let lastT = performance.now();
+  ENV.step = () => {
+    const t = performance.now(), dt = Math.min(.05, (t - lastT) / 1000); lastT = t;
+    const to = (ENV.wdir + 180) * RAD, wk = Math.min(ENV.wind, 40) * 1.2;   // 바람이 불어 가는 쪽으로 (km/h → 대충 칸/초)
+    const wx = Math.sin(to) * wk, wz = -Math.cos(to) * wk;
+    if (rain.visible) {
+      const a = rg.attributes.position.array, v = ENV.kind === 'storm' ? 340 : 260, k = 14 / v;
+      for (let i = 0; i < PN; i++) {
+        const o = i * 6; let x = wrap(a[o] + wx * dt), y = a[o + 1] - v * dt, z = wrap(a[o + 2] + wz * dt);
+        if (y < 0) { x = rnd(); y = TOP; z = rnd(); }
+        a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = x - wx * k; a[o + 4] = y + 14; a[o + 5] = z - wz * k;
+      }
+      rg.attributes.position.needsUpdate = true;
+    }
+    if (snow.visible) {
+      const a = sgm.attributes.position.array, s = t / 1000;
+      for (let i = 0; i < PN; i++) {
+        const o = i * 3;
+        a[o] = wrap(a[o] + (wx * .4 + Math.sin(s + i) * 7) * dt); a[o + 1] -= 26 * dt; a[o + 2] = wrap(a[o + 2] + (wz * .4 + Math.cos(s * .8 + i) * 7) * dt);
+        if (a[o + 1] < 0) { a[o] = rnd(); a[o + 1] = TOP; a[o + 2] = rnd(); }
+      }
+      sgm.attributes.position.needsUpdate = true;
+    }
+    if (ENV.kind === 'storm') {
+      if (t > ENV.nextFlash) { ENV.flash = 1; ENV.nextFlash = t + 6000 + Math.random() * 12000; }
+      hemi.intensity = ENV.hemiI + ENV.flash * 1.8; ENV.flash = Math.max(0, ENV.flash - dt * 6);
+    }
+  };
+  const apply = () => {
+    const s = sunAt(now()), el = s.el, cc = ENV.cloud, k = ENV.kind;
+    const wet = k === 'rain' || k === 'storm' || k === 'snow', day = ss(-8, 6, el), low = 1 - ss(2, 28, el);
+    // 하늘(배경·안개): 밤 → 박명 → 노을 → 낮, 그 위에 구름·비·안개 회색
+    const sky = mix(0x1a2236, 0x6d6f99, ss(-12, -4, el));
+    sky.lerp(C(0xf2c9a0), ss(-4, 1, el)); sky.lerp(C(0xcfe3f4), ss(3, 18, el));
+    sky.lerp(C(day > .5 ? 0xd2d6db : 0x262a31), cc * .85);
+    if (wet) sky.lerp(C(day > .5 ? 0xb4bac2 : 0x1f2228), .5);
+    if (k === 'fog') sky.lerp(C(day > .5 ? 0xe2e4e6 : 0x30343a), .8);
+    if (DARK) sky.lerp(C(0x1e2227), .45);
+    sc.fog.color.copy(sky); rd.setClearColor(sky, 1);
+    // 카메라가 단지에서 600~1400쯤 떨어져 있어 안개는 뒤쪽 동부터 흐려지게
+    sc.fog.near = k === 'fog' ? 550 : wet ? 900 : 1050; sc.fog.far = k === 'fog' ? 1750 : wet ? 2000 : 2200;
+    if (el > -3) {   // 해: 지평선 근처는 4°로 눌러 둠 (그림자가 끝없이 길어지지 않게)
+      const e2 = Math.max(el, 4) * RAD;
+      sun.position.set(Math.sin(s.az) * Math.cos(e2) * 500, Math.sin(e2) * 500, -Math.cos(s.az) * Math.cos(e2) * 500);
+      sun.color.copy(mix(0xfff4e6, 0xff9c5a, low));
+      sun.intensity = (DARK ? .7 : .85) * ss(-3, 10, el) * (1 - .75 * cc) * (wet ? .45 : 1) * (k === 'fog' ? .5 : 1);
+    } else {         // 달빛: 남서쪽 높이에서 약하게
+      sun.position.set(-160, 340, 120); sun.color.set(0x9fb4e0); sun.intensity = .22 * (1 - .8 * cc);
+    }
+    sun.castShadow = cc < .85 && !wet && k !== 'fog' && sun.intensity > .05;
+    hemi.color.copy(mix(0x5d6c9e, 0xffffff, day)); hemi.groundColor.copy(mix(0x22262e, DARK ? 0x445544 : 0xc8d2bd, day));
+    ENV.hemiI = hemi.intensity = (.22 + .42 * day) * (1 + .15 * cc) * (DARK ? .85 : 1);
+    const glow = (1 - ss(-4, 4, el)) * .9 + (day > .5 ? cc * .08 + (wet ? .08 : 0) : 0);   // 해 지면 켜지고, 흐린 낮엔 몇 집만 살짝
+    for (const m of GLOW) m.emissiveIntensity = glow;
+    rainMat.color.copy(mix(0x5b6577, 0xaebfd0, day)); snowMat.color.copy(mix(0xc9d2e4, 0xffffff, day));
+    rain.visible = k === 'rain' || k === 'storm'; snow.visible = k === 'snow';
+    ENV.anim = rain.visible || snow.visible || k === 'storm';
+    const am = s.az > 0;   // 방위가 +면 동쪽(오전), -면 서쪽(오후) — atan2라 -π~π
+    const part = el < -6 ? '밤' : el < 0 ? (am ? '새벽' : '해 진 뒤') : el < 12 ? (am ? '아침' : '해 질 녘') : '낮';
+    const icon = k === 'storm' ? '⛈️' : k === 'snow' ? '🌨️' : k === 'rain' ? '🌧️' : k === 'fog' ? '🌫️' : cc > .7 ? '☁️' : el < 0 ? '🌙' : cc > .3 ? '⛅' : '☀️';
+    const name = {storm: '뇌우', snow: '눈', rain: '비', fog: '안개', cloud: '흐림'}[k] || (cc > .7 ? '흐림' : cc > .3 ? '구름 조금' : '맑음');
+    wxb.textContent = icon + ' ' + (ENV.got || qWx ? name + (ENV.temp !== null ? ' ' + ENV.temp.toFixed(1) + '℃' : '') + ' · ' : '') + part;
+    wxb.title = '청주 가경동 지금 날씨·해 높이로 그림 (Open-Meteo, 10분마다)';
+    M.dirty = true;
+  };
+  const wxLoad = async () => {
+    if (qWx) { ENV.kind = qWx; ENV.cloud = {clear: 0, cloud: .9, rain: 1, snow: 1, fog: .7, storm: 1}[qWx] || 0; ENV.wind = 12; ENV.wdir = 300; apply(); return; }
+    try {
+      const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=36.613&longitude=127.425&current=temperature_2m,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m&timezone=Asia%2FSeoul', {cache: 'no-store'});
+      const c = (await r.json()).current;
+      ENV.kind = kindOf(c.weather_code); ENV.cloud = (c.cloud_cover || 0) / 100; ENV.wind = c.wind_speed_10m || 0; ENV.wdir = c.wind_direction_10m || 0; ENV.temp = c.temperature_2m; ENV.got = true;
+    } catch (e) {}   // 못 받으면 해 위치만 반영
+    apply();
+  };
+  apply(); wxLoad(); setInterval(wxLoad, 600000); setInterval(apply, 60000);
   (function loop() {
     ctl.update();
+    if (ENV.anim) { ENV.step(); M.dirty = true; }
     if (M.dirty) { M.dirty = false; rd.render(sc, cam); for (const d in b) place(b[d].lab, b[d].at); place(olab, oat); if (!melab.hidden) place(melab, meat); }
     requestAnimationFrame(loop);
   })();
