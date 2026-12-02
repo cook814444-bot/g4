@@ -1066,5 +1066,85 @@ render();renderSync();
 setInterval(syncFlush,60000);
 window.addEventListener("focus",syncFlush);
 </script>
+<style>
+.cal.pc td{height:50px!important;padding:3px 0!important;text-align:center;vertical-align:top;cursor:pointer;box-shadow:none!important}
+.cal.pc .pn{font-weight:800;font-size:15px;display:inline-block;min-width:28px;line-height:28px;border-radius:999px}
+.cal.pc td.t .pn{background:var(--acc);color:#fff}
+.cal.pc td.sel{background:var(--accbg)}
+.cal.pc td.sel .pn{outline:2px solid var(--acc)}
+.cal.pc td.pub .pn,.cal.pc td:first-child .pn{color:var(--red)}
+.cal.pc td.t .pn{color:#fff}
+.cal.pc .pk{display:block;font-size:11.5px;font-weight:800;color:var(--acc);line-height:15px}
+.cal.pc .pk.ok{color:var(--grn)}
+.cal.pc .pv{display:block;font-size:10px;line-height:12px}
+.cal.pc td.bgw .pn{box-shadow:inset 0 -2px var(--red)}
+#pday{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+#pday .ph{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+#pday .ph b{font-size:17px}
+#pday .ph .du{font-size:13px;color:var(--sub)}
+#pday .ph .pad{margin-left:auto;font-size:14px;font-weight:700;border:1px solid var(--acc);color:var(--acc);background:var(--card);border-radius:999px;padding:5px 12px}
+#pday .pr{display:flex;align-items:center;gap:10px;padding:10px 6px;border-bottom:1px solid var(--line);font-size:15px}
+#pday .pr input{width:20px;height:20px;flex:none}
+#pday .pr .nm{flex:1;min-width:0;word-break:keep-all}
+#pday .pr.done .nm{text-decoration:line-through;color:var(--sub)}
+#pday .pr.ev .nm::before{content:"📝 "}
+#pday .pr.vac{color:var(--grn);font-weight:700}
+#pday .pr.trip{color:#8e6bd6}
+#pday .pr.bgr{color:var(--red);font-weight:700}
+#pday .pr .pen{opacity:.6}
+#pday .none{color:var(--sub);padding:12px 6px}
+@media (max-width:700px){.callg{display:none!important}}
+</style>
+<script>
+(function(){
+const _rc=renderCal;let selD=new Date(T0);
+const small=()=>innerWidth<=700;
+renderCal=function(){
+  const old=document.getElementById("pday");
+  if(!small()){if(old)old.remove();document.getElementById("cal").className="cal";return _rc();}
+  const y=calM.getFullYear(),m=calM.getMonth()+1;
+  if(selD.getFullYear()!==y||selD.getMonth()+1!==m)selD=(y===T0.getFullYear()&&m===T0.getMonth()+1)?new Date(T0):new Date(y,m-1,1);
+  document.getElementById("calt").textContent=y+"년 "+m+"월";
+  const due=dueIn(y,m),evs=userEvents(),tb=document.getElementById("cal");tb.innerHTML="";tb.className="cal pc";
+  const hr=el("tr");for(const w of WD)hr.append(el("th",null,w));tb.append(hr);
+  const start=new Date(y,m-1,1-new Date(y,m-1,1).getDay());
+  for(let r=0;r<6;r++){
+    const tr=el("tr");
+    for(let c=0;c<7;c++){
+      const d=new Date(start);d.setDate(start.getDate()+r*7+c);const inM=d.getMonth()+1===m;
+      const td=el("td",(inM?"":"o")+(+d===+T0?" t":"")+(+d===+selD?" sel":"")+(inM&&pubName(d)?" pub":""));
+      td.append(el("span","pn",d.getDate()));
+      if(inM){
+        const dd=due.filter(o=>+o.date===+d),dv=evs.filter(v=>!isVac(v)&&evOn(v,d)),vs=evs.filter(v=>isVac(v)&&evOn(v,d));
+        const n=dd.length+dv.length,left=dd.filter(o=>!isDone(o.t,o.date)).length+dv.filter(v=>!evDone(v,d)).length;
+        if(n)td.append(el("span","pk"+(left?"":" ok"),left?n+"건":"✓"));
+        if(vs.length)td.append(el("span","pv",(vs.some(v=>v.ty!=="t")?"🌴":"")+(vs.some(v=>v.ty==="t")?"🚗":"")));
+        if(TL.some(t=>t.bgev&&onDay(t,d)))td.classList.add("bgw");
+        td.onclick=()=>{selD=d;renderCal();};
+      }
+      tr.append(td);
+    }
+    tb.append(tr);
+    if(new Date(start.getTime()+(r+1)*7*864e5).getMonth()+1!==m&&r>=4)break;
+  }
+  // 고른 날 목록
+  const d=selD,box=old||el("div");box.id="pday";box.innerHTML="";tb.after(box);
+  const h=el("div","ph");h.append(el("b",null,(d.getMonth()+1)+"월 "+d.getDate()+"일 ("+WD[d.getDay()]+")"+(+d===+T0?" 오늘":"")));
+  const du=duty(d);if(du)h.append(el("span","du","당직 "+du.name+(du.memo?" · "+du.memo:"")));
+  if(pubName(d))h.append(el("span","du",pubName(d)));
+  const ad=el("button","pad","+ 일정 추가");ad.type="button";ad.onclick=()=>openEd(d);h.append(ad);box.append(h);
+  const dd=dueIn(d.getFullYear(),d.getMonth()+1).filter(o=>+o.date===+d),ev=userEvents(),dv=ev.filter(v=>!isVac(v)&&evOn(v,d)),vs=ev.filter(v=>isVac(v)&&evOn(v,d));
+  for(const t of TL.filter(t=>t.bgev&&onDay(t,d))){const r=el("div","pr bgr");r.append(el("span","nm","📢 "+(t.cal||t.n)));const bv=bgEvents().find(v=>evOn(v,d));if(bv)r.onclick=()=>openEd(d,bv);box.append(r);}
+  for(const v of vs){const r=el("div","pr vac"+(v.ty==="t"?" trip":""));r.append(el("span","nm",(v.ty==="t"?"🚗 ":"🌴 ")+evText(v)+(v.e?" ("+v.d.slice(5).replace("-",".")+"~"+v.e.slice(5).replace("-",".")+")":"")));if(!v.hn)r.onclick=()=>openEd(d,v);box.append(r);}
+  for(const o of dd){const done=isDone(o.t,o.date),r=el("div","pr"+(done?" done":""));const c=el("input");c.type="checkbox";c.checked=done;
+    r.append(c,el("span","nm",o.t.qn?o.t.qn[Math.ceil((o.date.getMonth()+1)/3)-1]+" 점검":o.t.n),taskPen(o.t,o.date));r.onclick=()=>toggle(o.t,o.date);box.append(r);}
+  for(const v of dv){const done=evDone(v,d),r=el("div","pr ev"+(done?" done":""));const c=el("input");c.type="checkbox";c.checked=done;
+    r.append(c,el("span","nm",evText(v)+(v.rep?" 🔁":"")),penBtn(d,v));r.onclick=()=>evToggle(v,d);box.append(r);}
+  if(!dd.length&&!dv.length&&!vs.length)box.append(el("div","none","이날 업무·일정 없음"));
+};
+let lastSmall=small();addEventListener("resize",()=>{if(small()!==lastSmall){lastSmall=small();renderCal();}});
+renderCal();
+})();
+</script>
 </body>
 </html>
