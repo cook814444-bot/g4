@@ -1093,7 +1093,17 @@ window.addEventListener("focus",syncFlush);
 #pday .pr.bgr{color:var(--red);font-weight:700}
 #pday .pr .pen{opacity:.6}
 #pday .none{color:var(--sub);padding:12px 6px}
-@media (max-width:700px){.callg{display:none!important}}
+@media (max-width:700px){.callg{display:none!important}
+.wrap{display:flex;flex-direction:column}.main2{order:2}.wrap>section.card{order:3}
+.todaybox{display:none!important}
+.tiles{grid-template-columns:repeat(4,1fr)!important;gap:6px!important;margin-bottom:10px!important}
+.tile{display:block!important;padding:7px 4px!important;text-align:center}.tile .lb,.tile .nb{display:block}
+.tile .lb{flex:none!important;font-size:11.5px!important}.tile .nb{font-size:17px!important}.tile .nb small{display:none}.tile .pb{height:4px!important;margin-top:5px;flex:none!important;width:auto!important}
+header h1{font-size:19px}}
+#pday .sec{font-size:12.5px;font-weight:800;color:var(--sub);margin:12px 0 2px}
+#pday .sec.red{color:var(--red)}
+#pday .pr .bd{font-size:12px;color:var(--sub);flex:none}
+#pday .pr.over .bd{color:var(--red);font-weight:700}
 </style>
 <script>
 (function(){
@@ -1141,6 +1151,23 @@ renderCal=function(){
   for(const v of dv){const done=evDone(v,d),r=el("div","pr ev"+(done?" done":""));const c=el("input");c.type="checkbox";c.checked=done;
     r.append(c,el("span","nm",evText(v)+(v.rep?" 🔁":"")),penBtn(d,v));r.onclick=()=>evToggle(v,d);box.append(r);}
   if(!dd.length&&!dv.length&&!vs.length)box.append(el("div","none","이날 업무·일정 없음"));
+  if(+d===+T0){
+    const over=[];let occ=[];
+    for(let i=-1;i<=0;i++){const x=new Date(T0.getFullYear(),T0.getMonth()+i,1);occ=occ.concat(dueIn(x.getFullYear(),x.getMonth()+1));}
+    for(const o of occ)if(o.date<T0&&o.date>=START&&(!isDone(o.t,o.date)||doneToday(o.t,o.date)))over.push({t:o.t,d:o.date});
+    for(const x of evOverdue())over.push({v:x.v,d:x.d});
+    if(over.length){box.append(el("div","sec red","못 한 지난 업무 "+over.length+"개"));
+      for(const x of over){const done=x.v?evDone(x.v,x.d):isDone(x.t,x.d),r=el("div","pr over"+(x.v?" ev":"")+(done?" done":""));const c=el("input");c.type="checkbox";c.checked=done;
+        r.append(c,el("span","nm",x.v?evText(x.v):x.t.n),el("span","bd",done?"완료":md(x.d)+" · "+Math.round((T0-x.d)/864e5)+"일 지남"));
+        if(x.v){r.append(penBtn(x.d,x.v));r.onclick=()=>evToggle(x.v,x.d);}else r.onclick=()=>toggle(x.t,x.d);box.append(r);}}
+    const wk=T0.getDay()>=1&&T0.getDay()<=5?TL.filter(t=>t.g==="w"&&!t.bgev&&onDay(t,T0)!==false&&(!isDone(t,T0)||doneToday(t,T0))):[];
+    if(wk.length){box.append(el("div","sec","이번 주 업무"));
+      for(const t of wk){const done=isDone(t,T0),r=el("div","pr"+(done?" done":""));const c=el("input");c.type="checkbox";c.checked=done;
+        r.append(c,el("span","nm",t.n),el("span","bd",done?"완료":"이번 주"));r.onclick=()=>toggle(t,T0);box.append(r);}}
+  }
+  // 진행률 상자 이름 짧게 (한 줄 4칸)
+  const SH={0:(T0.getMonth()+1)+"월",1:Math.ceil((T0.getMonth()+1)/3)+"분기",2:(T0.getMonth()<6?"상반기":"하반기"),3:"연간"};
+  document.querySelectorAll("#tiles .tile .lb").forEach((e,i)=>{if(SH[i])e.textContent=SH[i];});
 };
 let lastSmall=small();addEventListener("resize",()=>{if(small()!==lastSmall){lastSmall=small();renderCal();}});
 renderCal();
