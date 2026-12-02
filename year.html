@@ -1,0 +1,1070 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>업무 달력</title>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--ink:#1d2329;--sub:#4b535c;--line:#e3e7ec;--acc:#1f6fb2;--accbg:#e6f0fb;--red:#c0392b;--redbg:#fdeeec;--org:#b86e00;--orgbg:#fff4e2;--grn:#1e8e5a;--grnbg:#e5f6ee;--chip:#eef1f4}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15181c;--card:#1e2227;--ink:#e8ebee;--sub:#9aa3ad;--line:#30363d;--acc:#6fb0ee;--accbg:#1c2d3f;--red:#f07b6e;--redbg:#3a2220;--org:#f0b45a;--orgbg:#3a2e1a;--grn:#5fd09a;--grnbg:#18322a;--chip:#2a2f35}}
+:root[data-theme="dark"]{--bg:#15181c;--card:#1e2227;--ink:#e8ebee;--sub:#9aa3ad;--line:#30363d;--acc:#6fb0ee;--accbg:#1c2d3f;--red:#f07b6e;--redbg:#3a2220;--org:#f0b45a;--orgbg:#3a2e1a;--grn:#5fd09a;--grnbg:#18322a;--chip:#2a2f35}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"맑은 고딕","Malgun Gothic",system-ui,sans-serif;font-size:15px;line-height:1.45}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px;margin-bottom:16px}
+h1{font-size:22px;margin:0}
+.sub{color:var(--sub);font-size:12.5px}
+.grid{display:flex;flex-direction:column;gap:16px}
+.grid .calcard{order:-1}
+.up{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h2{font-size:18px;margin:0 0 14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card h2 .sub{font-weight:400}
+.up{display:flex;flex-direction:column;gap:12px}
+.ug{border-radius:12px;background:var(--chip);border-left:5px solid var(--acc);padding:4px 6px 6px}
+.ug.over{background:var(--redbg);border-color:var(--red)}
+.ug.soon{background:var(--orgbg);border-color:var(--org)}
+.ug.done{opacity:.55}
+.uh{display:flex;justify-content:space-between;align-items:baseline;padding:6px 8px 4px}
+.uh .dt{font-weight:800;font-size:16px}
+.uh .bd{font-weight:800;font-size:15px;color:var(--acc)}
+.over .uh .bd{color:var(--red)}.soon .uh .bd{color:var(--org)}
+.ui{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:8px;cursor:pointer;font-size:15px}
+.ui:hover{background:rgba(127,127,127,.08)}
+.ui input{width:18px;height:18px;flex:none;accent-color:var(--grn);pointer-events:none}
+.ui.done .nm{text-decoration:line-through;color:var(--sub)}
+.ui .nm{flex:1;min-width:0}
+.empty{color:var(--sub);padding:8px 2px}
+.cal{width:100%;border-collapse:collapse;table-layout:fixed}
+.cal th{font-size:13.5px;color:var(--sub);font-weight:700;padding:6px 0}
+.cal th:first-child{color:var(--red)}.cal th:last-child{color:var(--acc)}
+.cal td{border:1px solid var(--line);vertical-align:top;height:96px;padding:4px;font-size:12.5px}
+.cal td.o{background:var(--bg);color:var(--sub)}
+.cal td.t{outline:3px solid var(--acc);outline-offset:-3px;background:var(--accbg)}
+.cal .dn{font-weight:800;font-size:14px;margin-bottom:3px;display:flex;align-items:center;gap:2px 6px;flex-wrap:wrap}
+/* 휴가는 날짜 줄에 작게 (2026-11-30 사용자: 점선 상자가 아래 글씨를 밀어 어색) */
+.cal .vacl{font-size:11.5px;font-weight:700;color:var(--grn);white-space:nowrap;cursor:pointer}
+.cal .vacl:hover{text-decoration:underline}
+.callg{font-size:12px;color:var(--sub);margin:-4px 0 8px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.callg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+/* 요일마다 하는 일(부금독려방송 등): 그 달의 수·목 칸 전체를 바깥 테두리 하나로 묶음 (renderCal에서 칸마다 바깥쪽만 선) — 2026-11-25 사용자 */
+.cal .wkl{font-size:11.5px;font-weight:700;color:var(--red);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.cal .wkl.bgl{cursor:pointer}.cal .wkl.bgl:hover{text-decoration:underline}
+.cal tr td:first-child .dn{color:var(--red)}.cal tr td:last-child .dn{color:var(--acc)}
+.cal td.o .dn{color:var(--sub)!important;font-weight:600}
+.cal td{overflow:hidden}
+.cal .ev{display:block;max-width:100%;box-sizing:border-box;background:var(--accbg);color:var(--acc);border-radius:5px;padding:2px 4px;margin-top:3px;line-height:1.3;font-size:12px;font-weight:600;word-break:keep-all;cursor:pointer}
+.cal .memo{display:inline-block;max-width:100%;box-sizing:border-box;margin-top:3px;padding:1px 6px;border-radius:5px;background:var(--orgbg);color:var(--org);font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal .ev.done{background:var(--grnbg);color:var(--grn);text-decoration:line-through}
+.calnav{margin-left:auto;display:flex;gap:4px}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:4px 10px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px}
+.tab{border-radius:20px;padding:6px 12px;font-size:13px;display:flex;gap:6px;align-items:center}
+.tab.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.tab .ct{font-size:11.5px;opacity:.85}
+.prog{height:8px;background:var(--chip);border-radius:6px;overflow:hidden;margin:0 0 12px}
+.prog i{display:block;height:100%;background:var(--grn);border-radius:6px}
+.list{display:flex;flex-direction:column}
+.row{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row input{width:18px;height:18px;flex:none;accent-color:var(--grn);cursor:pointer}
+.row .nm{flex:1;min-width:0}
+.row.done .nm{color:var(--sub);text-decoration:line-through}
+.row .note{color:var(--sub);font-size:12px}
+.tag{font-size:11px;padding:1px 6px;border-radius:5px;background:var(--chip);color:var(--sub);white-space:nowrap}
+.tag.k{background:var(--accbg);color:var(--acc)}.tag.e{background:var(--orgbg);color:var(--org)}.tag.h{background:var(--grnbg);color:var(--grn)}
+.when{font-size:12px;font-weight:700;white-space:nowrap}
+.when.over{color:var(--red)}
+.tags{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.foot{color:var(--sub);font-size:12px;margin-top:14px;line-height:1.6}
+.per{color:var(--sub);font-size:12.5px;margin:-6px 0 10px}
+.hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
+@media (max-width:860px){.hero{grid-template-columns:1fr}}
+.todaybox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;border-top:6px solid var(--grn)}
+.todaybox.alert{border-top-color:var(--red)}
+.big{font-size:26px;font-weight:800;letter-spacing:-.5px}
+.hsum{color:var(--sub);margin:4px 0 12px;font-size:13.5px}
+.tlist{display:flex;flex-direction:column;gap:6px}
+.ti{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;background:var(--chip);cursor:pointer;font-size:15px}
+.ti input{width:22px;height:22px;accent-color:var(--grn);flex:none;pointer-events:none}
+.ti.over{background:var(--redbg)}.ti.td{background:var(--orgbg)}
+.ti.done{opacity:.45}.ti.done .nm{text-decoration:line-through}
+.ti .nm{flex:1;min-width:0}
+.ti .bd{font-size:12.5px;font-weight:700;white-space:nowrap}
+.ti.over .bd{color:var(--red)}.ti.td .bd{color:var(--org)}
+.alldone{font-size:17px;font-weight:700;color:var(--grn);padding:14px 4px}
+.cal td{position:relative;padding-bottom:20px}
+.cal .dy{position:absolute;right:5px;bottom:3px;max-width:calc(100% - 10px);font-size:11.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab.ref{border-style:dashed;color:var(--sub)}
+.tab.ref.on{color:#fff;border-style:solid}
+.row .dot{width:7px;height:7px;border-radius:50%;background:var(--line);flex:none;margin:0 6px}
+.refrow .nm{color:var(--ink)}
+.sync{font-size:12.5px;color:var(--sub);display:inline-flex;align-items:center;gap:7px}
+.sync::before{content:"";width:8px;height:8px;border-radius:50%;flex:none;background:#e0a030;box-shadow:0 0 0 3px rgba(224,160,48,.2)}
+.sync.ok::before{background:#2bb673;box-shadow:0 0 0 3px rgba(43,182,115,.2)}
+.sync.bad::before{background:#e05a4f;box-shadow:0 0 0 3px rgba(224,90,79,.2)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:start}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:6px}
+.tile:hover{border-color:var(--acc)}
+.tile .lb{font-size:13px;color:var(--sub);font-weight:600}
+.tile .nb{font-size:28px;font-weight:800;line-height:1}
+.tile .nb small{font-size:13px;color:var(--sub);font-weight:600;margin-left:4px}
+.tile .pb{height:7px;background:var(--chip);border-radius:5px;overflow:hidden}
+.tile .pb i{display:block;height:100%;background:var(--grn)}
+.tile.full .nb{color:var(--grn)}
+.golink{font-size:14px;font-weight:700;text-decoration:none;color:var(--acc);background:var(--accbg);border-radius:999px;padding:5px 12px;align-self:center}
+.golink:hover{background:var(--acc);color:#fff}
+/* 직접 적는 일정 (2026-11-30 소장님 요청): 칸을 누르면 적는 창 */
+.cal td.m{cursor:copy}
+.cal .add{margin-left:auto;font-size:15px;font-weight:800;color:var(--acc);opacity:0;line-height:1}
+.cal td.m:hover .add{opacity:1}
+.cal .uev{display:block;max-width:100%;box-sizing:border-box;background:var(--chip);color:var(--ink);border-left:3px solid var(--org);border-radius:4px;padding:2px 4px;margin-top:3px;line-height:1.3;font-size:12px;font-weight:600;word-break:keep-all;cursor:pointer}
+.ui.uev2 .nm::before{content:"📝 "}
+.edbg{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.ed{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;width:100%;max-width:400px;display:flex;flex-direction:column;gap:10px}
+.ed h3{margin:0;font-size:17px}
+.ed input{font:inherit;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.ed .hint{font-size:12px;color:var(--sub)}
+.ed .lbl{font-size:12.5px;font-weight:700;color:var(--sub);margin-bottom:-4px}
+.ed .chs{display:flex;flex-wrap:wrap;gap:6px}
+.ed .ch{border-radius:20px;padding:5px 12px;font-size:13.5px}
+.ed .ch.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.ed .grp{display:flex;flex-direction:column;gap:10px}
+.ed .grp[hidden]{display:none}
+.ed .err{color:var(--red);font-weight:700}
+.ed .tm{display:flex;align-items:center;gap:8px}
+.ed .tm[hidden],.ed .tm [hidden]{display:none}
+.ed .tm input[type=date]{width:auto;flex:1;min-width:0}
+.ed select{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.ed .err:empty{display:none}
+/* 휴가: 완료 없는 표시라 일정과 다르게 — 점선 테두리 + 🌴, 칸 맨 위 */
+.cal .uev.vac{background:transparent;border:1px dashed var(--grn);color:var(--grn);font-weight:600}
+.cal .uev.vac::before,.ui.uev2.vac .nm::before,.ti.tvac .nm::before{content:"🌴 "}
+.ui.uev2.vac{cursor:pointer}
+.ti.tvac{cursor:pointer;background:transparent;border:1px dashed var(--grn);color:var(--grn);font-weight:600}
+.ti.tvac .bd{color:var(--grn)}
+.ti.tev .nm::before{content:"📝 "}
+/* 일정 완료 = 원래 업무와 같은 빗금 */
+.cal .uev.done{background:var(--grnbg);color:var(--grn);border-left-color:var(--grn);text-decoration:line-through}
+.ui.uev2.done .nm{text-decoration:line-through;color:var(--sub)}
+.pen{border:0;background:transparent;color:var(--sub);cursor:pointer;padding:0 4px;font-size:13px;line-height:1;flex:none;text-decoration:none}
+.pen:hover{color:var(--acc)}
+.cal .uev .pen{float:right;font-size:11.5px;padding:0 0 0 4px;opacity:.35}
+.cal .uev:hover .pen{opacity:1}
+.cal .uev.more{border-left-color:var(--line);color:var(--sub);background:transparent}
+.ed .dayi{text-align:left;padding:8px 10px;border-left:3px solid var(--org)}
+.ed .dayi.vac{border-left-color:var(--grn)}
+.cal .uev .rp,.ui.uev2 .rp{font-size:10.5px;color:var(--org);font-weight:700;margin-left:3px}
+.ed .bt{display:flex;gap:6px;justify-content:flex-end}
+.ed .pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.ed .del{margin-right:auto;color:var(--red)}
+.newver{background:var(--orgbg);color:var(--org);border-radius:10px;padding:10px 14px;margin:-6px 0 14px;font-size:13.5px;font-weight:600}
+/* ── 2026-12-01 개편: 소장님이 한눈에 (진행률 한 줄 → 오늘 | 앞으로 2주 → 달력 → 체크리스트) ── */
+.wrap{max-width:1240px}
+.dutynow{display:inline-flex;align-items:baseline;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:5px 14px;font-size:13.5px;color:var(--sub)}
+.dutynow b{font-size:16px;color:var(--acc)}
+.dutynow .nx{font-size:12.5px}
+.tiles{grid-template-columns:repeat(4,1fr);margin-bottom:16px}
+@media (max-width:860px){.tiles{grid-template-columns:1fr 1fr}}
+.tile{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:11px 16px}
+.tile .lb{flex:1;font-size:14px}
+.tile .nb{font-size:22px}
+.tile .pb{flex-basis:100%}
+.hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch}
+.upbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;border-top:6px solid var(--acc);display:flex;flex-direction:column;min-width:0}
+.upbox h2{font-size:20px;margin:0 0 4px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.upbox h2 .sub{font-weight:400}
+.upbox .up{display:flex!important;flex-direction:column;align-items:stretch;gap:8px;overflow:auto;max-height:460px;padding-right:4px;margin-top:8px}
+.upbox .ug{padding:2px 4px 4px;border-left-width:4px}
+.upbox .uh{padding:5px 6px 2px}.upbox .uh .dt{font-size:14.5px}.upbox .uh .bd{font-size:13.5px}
+.upbox .ui{padding:4px 6px;font-size:14px}
+.cal td{height:104px}
+.cal .dy{background:var(--chip);color:var(--ink);font-weight:700;border-radius:999px;padding:0 8px;font-size:11.5px;line-height:17px}
+.cal td.t .dy{background:var(--acc);color:#fff}
+.cal .ev.more{background:transparent;color:var(--sub);border:1px dashed var(--line);font-weight:600}
+.cal .ev.more:hover{color:var(--acc);border-color:var(--acc)}
+.ed .ui{border-radius:8px}
+/* 체크리스트 줄: 체크 | 이름 | 날짜 | 남은 날 | 칸 | ✎ 열 맞춤 */
+.list .row{display:grid;grid-template-columns:22px minmax(0,1fr) 96px 76px 140px 24px;align-items:center;gap:12px;padding:10px 8px;border-radius:8px}
+.list .row:hover{background:rgba(127,127,127,.06)}
+.list .row .nm{font-size:15px}
+.list .row .note{display:inline-block;margin-top:2px}
+.cdate{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cdd{justify-self:start;font-size:12.5px;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cdd:empty{padding:0}
+.cdd.over{background:var(--redbg);color:var(--red)}
+.cdd.soon{background:var(--orgbg);color:var(--org)}
+.cdd.near{background:var(--accbg);color:var(--acc)}
+.cdd.far{background:var(--chip);color:var(--sub)}
+.cdd.ok{background:var(--grnbg);color:var(--grn)}
+.list .row .tags{justify-content:flex-start}
+.list .row .tag{font-size:12px;padding:2px 8px;border-radius:999px;font-weight:600}
+.list .row .pen{opacity:.3}.list .row:hover .pen{opacity:1}
+.list .row.done .cdate{opacity:.6}
+@media (max-width:700px){.list .row{grid-template-columns:22px minmax(0,1fr) auto;row-gap:4px}.list .row .cdate{grid-column:2}.list .row .tags{grid-column:2}}
+/* 정해진 업무 ✎ · 지운 업무 되살리기 */
+.cal .ev .pen{float:right;font-size:11.5px;padding:0 0 0 4px;opacity:.35}
+.cal .ev:hover .pen{opacity:1}
+.upbox .ui .pen{opacity:.3}.upbox .ui:hover .pen{opacity:1}
+.removed{margin-top:12px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px;display:flex;flex-direction:column;gap:6px}
+.removed[hidden]{display:none}
+.removed .lbl{font-size:12.5px;font-weight:700;color:var(--sub)}
+.rmrow{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;color:var(--sub)}
+.rmrow button{font-size:12.5px;padding:2px 10px}
+/* 시안 B 배치 */
+.wrap{max-width:1680px}
+.tiles{margin-bottom:12px}
+.main2{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:16px;align-items:start}
+@media (max-width:1180px){.main2{grid-template-columns:1fr}}
+.side{display:flex;flex-direction:column;gap:16px;min-width:0}
+.side .todaybox{padding:14px 16px}
+.side .big{font-size:22px}
+.side .hsum{margin:2px 0 10px}
+.side .ti{padding:8px 10px;font-size:14px}
+.side .ti input{width:18px;height:18px}
+.side .upbox{padding:14px 16px}
+.side .upbox h2{font-size:18px}
+.side .upbox .up{max-height:max(300px,calc(100vh - 640px))}
+/* 달력에 힘: 옆 칸 좁게 · 화면 높이에 맞춰 칸 키움 · 큰 제목 · 지난 날 흐리게 · 주말 옅은 색 · 오늘 강조 */
+.main2{grid-template-columns:minmax(0,1fr) 360px}
+.calcard{padding:18px 20px 20px;border-top:6px solid var(--acc);border-radius:16px}
+.calcard h2{margin-bottom:6px;font-size:26px;font-weight:800;letter-spacing:-.5px}
+.calcard h2 #calt{font-size:26px}
+.callg{font-size:11.5px;opacity:.8;margin:0 0 10px}
+.cal th{font-size:15px;padding:8px 0;border-bottom:2px solid var(--line)}
+.cal td{height:max(88px,calc((100vh - 450px) / 6));padding:6px 6px 22px}
+.cal .dn{font-size:16px;margin-bottom:4px}
+.cal tr td:first-child:not(.o),.cal tr td:last-child:not(.o){background:color-mix(in srgb,var(--chip) 45%,var(--card))}
+.cal td.past:not(.t)>:not(.dn):not(.dy){opacity:.5}
+.cal td.past .dnum{opacity:.55}
+.cal td.t{outline:3px solid var(--acc);outline-offset:-2px;background:var(--accbg)!important}
+.cal td.t .dnum{background:var(--acc);color:#fff;border-radius:999px;padding:0 8px}
+.cal .todayl{font-size:11.5px;font-weight:800;color:var(--acc)}
+.cal .ev{font-size:12.5px;padding:2px 6px;border-left:3px solid var(--acc);border-radius:4px;margin-top:3px;white-space:normal;word-break:keep-all;line-height:1.3}
+.cal .ev.done{border-left-color:var(--grn)}
+.cal .ev.more{border-left-width:1px}
+.cal .uev{font-size:13px;padding:3px 6px;margin-top:4px}
+.cal .dy{font-size:12px;line-height:18px}
+.calnav button{padding:6px 12px;font-size:15px}
+/* ✎는 마우스를 올릴 때만 (글자 자리 차지 안 함) */
+.cal .ev{position:relative}
+.cal .ev .pen{display:none;float:none;position:absolute;right:0;top:0;bottom:0;padding:0 6px;opacity:1;background:var(--accbg);border-radius:0 4px 4px 0}
+.cal .ev:hover .pen{display:block}
+/* 출장: 휴가와 같은 모양, 보라색 · 🚗 */
+.cal .vacl.trip{color:#7a5af5}
+/* 2026-12-02 휴가 묶음 띠 (날짜 아래) */
+.cal .vacrow{margin:-1px 0 4px;display:flex;flex-direction:column;gap:2px}
+/* 사람마다 둥근 딱지 하나 (2026-12-02 사용자: 띠는 줄바꿈이 어수선 → B안) */
+.cal .vacg{display:flex;flex-wrap:wrap;gap:3px;font-weight:700;line-height:1.5}
+.cal .vacg .vi,.cal .vacg .sep{display:none}
+.cal .vacg .vn{background:#e3f4ea;color:#1e7a4f;border-radius:999px;padding:0 7px;font-size:11.5px;cursor:pointer;white-space:nowrap}
+.cal .vacg.trip .vn{background:#ece5fb;color:#6a44c4}
+.cal .vacg .vn::before{content:"🌴 ";font-size:10px}.cal .vacg.trip .vn::before{content:"🚗 "}
+.cal .vacg .vn:hover{filter:brightness(.95)}
+.cal .vacg .vn.pend{opacity:.5;font-style:italic}
+.ui.uev2.trip .nm::before,.ti.tvac.trip .nm::before{content:"🚗 "}
+.ti.tvac.trip{border-color:#7a5af5;color:#7a5af5}.ti.tvac.trip .bd{color:#7a5af5}
+.ed .dayi.trip{border-left-color:#7a5af5}
+/* 공휴일: 날짜 빨강 + 이름, 휴일·주말에 걸린 업무는 앞 근무일 안내 */
+.cal td.pub .dnum{color:var(--red)}
+.pubn{font-size:11.5px;font-weight:700;color:var(--red)}
+.offn{font-size:11px;font-weight:700;color:var(--red);white-space:nowrap}
+.uh .offn{margin-left:6px}
+.cdate .offn{font-size:11px}
+</style>
+<link rel="manifest" href="year.webmanifest">
+<meta name="theme-color" content="#1f6fb2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+/* 휴대폰판: 좁은 화면에서 달력 칸 글씨 줄이기 */
+@media (max-width:860px){.main2,.hero{grid-template-columns:1fr!important}.tiles{grid-template-columns:1fr 1fr!important}}
+@media (max-width:600px){body{font-size:14px}.wrap{padding:10px 8px 30px!important}.cal td{height:auto!important;min-height:60px;padding:2px 2px 18px!important;font-size:11px}.cal .ev,.cal .uev{font-size:10.5px!important;padding:1px 2px!important;word-break:break-all}.cal .dn{font-size:12.5px}.cal .dy{font-size:10px!important;padding:0 4px!important}}
+</style></head>
+<body>
+<div class="wrap">
+<header>
+  <a class="golink" id="goback" href="./">← 잔손 현황</a>
+  <h1>청주가경4 업무 달력</h1>
+  <span class="sub" id="today"></span>
+  <span class="dutynow" id="dutynow" hidden></span>
+  <span class="sync" id="sync" style="margin-left:auto">연결 중…</span>
+</header>
+<div class="newver" id="nokey" hidden>관리소에서 받은 QR(주소 끝에 #g=… 붙은 것)로 한 번 열어 주세요</div><script>if((()=>{try{return !localStorage.getItem("g4_k")&&!/g=/.test(location.hash);}catch(e){return true;}})())document.addEventListener("DOMContentLoaded",()=>document.getElementById("nokey").hidden=false);</script><div class="newver" id="newver" hidden>화면이 새로 바뀌었습니다 · 앱을 껐다가 다시 켜 주세요</div>
+
+<div class="tiles" id="tiles"></div>
+
+<!-- 시안 B: 달력 왼쪽 크게 + 오른쪽 옆 칸(오늘 · 앞으로 2주) — 한 화면에 다 보이게 -->
+<div class="main2">
+  <section class="card calcard">
+    <h2>📅 <span id="calt"></span>      <span class="calnav"><button id="pm">◀</button><button id="tm">이번 달</button><button id="nm">▶</button></span></h2>
+    <div class="callg"><span>✏️ 빈 곳을 누르면 일정 추가</span><span><i style="background:var(--accbg);border:1px solid var(--acc)"></i>정해진 업무</span><span><i style="background:var(--chip);border-left:3px solid var(--org)"></i>추가한 일정</span><span style="color:var(--grn)">🌴 휴가</span><span style="color:#7a5af5">🚗 출장</span><span><i style="border:2px solid var(--red)"></i>부금독려방송</span><span>칸 오른쪽 아래 이름 = 당직</span></div>
+    <table class="cal" id="cal"></table>
+  </section>
+  <aside class="side">
+    <div class="todaybox">
+      <div class="big" id="hday"></div>
+      <div class="hsum" id="hsum"></div>
+      <div class="tlist" id="tlist"></div>
+    </div>
+    <div class="upbox">
+      <h2>📌 앞으로 2주 <span class="sub">(지난 것 포함)</span></h2>
+      <div class="up" id="up"></div>
+    </div>
+  </aside>
+</div>
+
+<section class="card" style="margin-top:16px">
+  <h2>✅ 주기별 체크리스트</h2>
+  <div class="tabs" id="tabs"></div>
+  <div class="per" id="per"></div>
+  <div class="prog"><i id="bar"></i></div>
+  <div class="list" id="list"></div>
+  <div class="removed" id="removed" hidden></div>
+  <div class="foot">
+    · 달력 빈 곳을 누르면 그날 일정·휴가를 추가할 수 있습니다. 추가한 일정은 원래 업무처럼 누르면 완료(빗금), 수정·삭제는 ✎. 휴가(점선)는 누르면 고치기. 모든 PC에 같이 보입니다.<br>
+    · 칸: <span class="tag k">코넥스</span> 코넥스 입력 · <span class="tag e">결재</span> 내부결재 · <span class="tag h">홈페이지</span> 홈페이지 게시<br>
+    · 체크는 기간마다 새로 시작합니다 (이번 달·이번 분기·올해 …). PC를 켤 때와 아침 9시에 오른쪽 아래 카드로도 날짜 있는 업무를 알려 줍니다.<br>
+    · 기타: 매년 2/15까지 안전 및 유지관리계획 수립 제출, 제출 후 30일 이내 FMS 등록. 연휴 날짜는 해마다 확인해서 아래 HOL을 고쳐 주세요.
+  </div>
+</section>
+</div>
+
+<script>
+// 직원용 배포 (2026-11-24): 원본은 이 파일. secure_sync.ps1 -Send가 업무 목록·연휴·당직표를 공용 기록 시트에 암호화해 올리고
+// 직원용 파일(STAFF = true)은 열 때·1분마다 그것을 받아 씀 → 목록·당직표 고칠 때 직원 파일을 다시 나눠 줄 필요 없음
+// 화면(코드)을 고쳤을 때만 APP_VER를 올리고 직원용 파일을 다시 나눠 줌 (예전 파일엔 '새 버전 있음' 표시)
+const STAFF = true;
+(function(){try{const m=location.hash.match(/g=([A-Za-z0-9_-]{100,})/);if(m){let b=m[1].replace(/-/g,"+").replace(/_/g,"/");while(b.length%4)b+="=";localStorage.setItem("g4_k",JSON.stringify({t:"da2dd1ca7d2dbaba2762fecf35dd91c5",k:b}));history.replaceState(null,"",location.pathname);}}catch(e){}})();
+if("serviceWorker" in navigator&&location.protocol==="https:"){navigator.serviceWorker.register("sw.js").catch(()=>{});navigator.serviceWorker.addEventListener("message",e=>{if(e.data==="g4-new")location.reload();});}const APP_VER = 11;
+// 업무 목록 — 아침 알림 카드(movein_alert.ps1)도 이 목록을 읽음. JSON 형식 그대로 고칠 것
+// g: d 매일 / w 매주 / m 매월 / q 분기 / h 반기 / y 년 / s 그외 / p 계획서 / l 수기 대장
+// r(날짜 규칙): m:4 매월 4일 · m:last 말일 · m:wed3 셋째 주 수요일 · ym:3,6,9,12:4 해당 달 4일 · y:5-25 매년 · hol 설·추석 이틀 전
+// f: k 코넥스, e 내부결재, h 홈페이지
+const TASKS = /*TASKS-START*/[
+{"id":"d1","g":"d","n":"일일 안전점검일지","f":"k"},
+{"id":"d2","g":"d","n":"일일 업무(보안)일지","f":"k"},
+{"id":"d3","g":"d","n":"중앙난방 운전일지","f":"k","note":"중앙난방지구"},
+{"id":"d4","g":"d","n":"지역난방 운영일지","f":"k"},
+{"id":"d5","g":"d","n":"소방안전 순찰일지","f":"k"},
+{"id":"d6","g":"d","n":"놀이기구 안전점검표(매일)","f":"k"},
+{"id":"w1","g":"w","n":"놀이기구 안전점검표(1주, 2주)","f":"k"},
+{"id":"w2","g":"w","n":"승강기 운행 점검일지","f":"k"},
+{"id":"w3","g":"w","n":"주간 태양광 일지","f":"k"},
+{"id":"w4","g":"w","n":"작업장 순회점검일지 작성","f":"","note":"매주 월요일 (2026 업무계획)"},
+{"id":"m1","g":"m","n":"월간 안전점검표","f":"k","r":"m:4"},
+{"id":"m2","g":"m","n":"저수조 위생점검표","f":"k","r":"m:4"},
+{"id":"m3","g":"m","n":"월간 태양광 점검표","f":"k","note":"월 1회"},
+{"id":"m4","g":"m","n":"AED 자동 제세동기 점검","f":"ke","r":"m:5","note":"월 1회 · 보건소 · 점검 등록"},
+{"id":"m5","g":"m","n":"승강기 자체점검표","f":"e","r":"m:25","note":"월 1회 · 승강기안전공단"},
+{"id":"m6","g":"m","n":"시설물 안전점검의 날 행사","f":"e","r":"m:4"},
+{"id":"m7","g":"m","n":"상호 존중의 날 행사","f":"e","r":"m:11"},
+{"id":"m8","g":"m","n":"근로자 안전점검의 날 행사","f":"e","r":"m:14"},
+{"id":"m9","g":"m","n":"입주민 안전점검 및 안심의 날 행사","f":"e","r":"m:24"},
+{"id":"m10","g":"m","n":"사이버 보안 안전 진단의 날","f":"e","r":"m:wed3","note":"PC 보안점검 실시"},
+{"id":"m11","g":"m","n":"개인정보보안의 날","f":"e","r":"m:last"},
+{"id":"m12","g":"m","n":"잡수입 수지 내역 게시 보고","f":"eh"},
+{"id":"m13","g":"m","n":"단지회보 게시 보고","f":"eh"},
+{"id":"m14","g":"m","n":"입주자 간담회","f":"e"},
+{"id":"m15","g":"m","n":"단지관리업무협의체","f":"e"},
+{"id":"m16","g":"m","n":"순환자원정보센터 실적등록","f":"","r":"m:5"},
+{"id":"m17","g":"m","n":"ESG 행사 실시","f":"e","r":"m:20","note":"5만원"},
+{"id":"m18","g":"m","n":"관리홈닥터 실적등록","f":"","r":"m:last"},
+{"id":"m19","g":"m","n":"노인일자리 보고","f":"","r":"m:last"},
+{"id":"w5","g":"w","n":"부금독려방송 (관리비·임대료 납부)","cal":"부금독려방송","f":"","bgev":1,"note":"달력에서 '부금독려'로 고른 날"},
+{"id":"q1","g":"q","n":"해빙기 · 우기 · 종합 · 월동기 점검","f":"k","r":"ym:3,6,9,12:25","qn":["해빙기","우기","종합","월동기"]},
+{"id":"q2","g":"q","n":"교통안전 실태점검표","f":"k","r":"ym:3,6,9,12:25"},
+{"id":"q3","g":"q","n":"근로자 폭언 폭행 예방 교육","f":"e","note":"품질평가"},
+{"id":"q4","g":"q","n":"중대(산업)재해 처벌법 예방 교육","f":"e","note":"지사보고"},
+{"id":"q5","g":"q","n":"상시 재난 재해 대응 훈련","f":"e","r":"ym:3,6,9,12:25"},
+{"id":"q6","g":"q","n":"소화기 점검","f":"ke","note":"매분기 25%"},
+{"id":"q7","g":"q","n":"세대 전기시설물 점검","f":"e","r":"ym:3,6,9,12:25","note":"전체 세대 연중 실시"},
+{"id":"q8","g":"q","n":"윤리경영의 날","f":"e","r":"ym:3,6,9,12:4"},
+{"id":"q9","g":"q","n":"층간소음 관리위원회","f":"eh","r":"ym:2,7:15","note":"회의 실시 (2월 · 7월)"},
+{"id":"q10","g":"q","n":"임차인대표회의(관리업무협의체)","f":"eh","r":"ym:2,5,8,11:10","note":"관리업무협의체 개최"},
+{"id":"q11","g":"q","n":"생활안전위원회","f":"eh"},
+{"id":"q12","g":"q","n":"적치물","f":"eh","r":"ym:2,5,8,11:20","note":"적치물 처리"},
+{"id":"q13","g":"q","n":"공동생활질서(층간소음, 흡연, 고성방가 등)","f":"eh","r":"ym:2,5,8,11:15","qn":["층간소음 안내문 부착","건물내 흡연금지 안내","애완견 관리 안내문","주차질서 안내문"]},
+{"id":"q14","g":"q","n":"임차인대표회의 선출(모집) 공고","f":"e","r":"ym:2,5,8,11:15","note":"동별대표자 선출 공고"},
+{"id":"q15","g":"q","n":"승강기 체크리스트","f":"","r":"ym:1,4,7,10:20"},
+{"id":"q16","g":"q","n":"비상발전기 경유량 실측보고","f":"","r":"ym:3,6,9,12:25","note":"3 · 6 · 9 · 12월"},
+{"id":"q17","g":"q","n":"경비·청소원 고객만족교육 · 복무기강 및 고객만족 친절교육","f":"e","r":"ym:2,5,8,11:14"},
+{"id":"h1","g":"h","n":"공동주택 시설물안전법(FMS 등록)","f":"e","r":"ym:6,12:25","note":"FMS 등록 · 6월 · 12월 시설물 안전점검"},
+{"id":"h2","g":"h","n":"관리직원·경비원·청소원 아동학대, 친절 등","f":"e"},
+{"id":"h3","g":"h","n":"자체 소방훈련","f":"e"},
+{"id":"h4","g":"h","n":"마음건강 위원회","f":"eh"},
+{"id":"h5","g":"h","n":"생활안전위원회","f":"e","r":"ym:2,7:15","note":"2월 상반기 · 7월 하반기"},
+{"id":"h6","g":"h","n":"임차인 대표회의 구성통지","f":"","r":"ym:2,8:15"},
+{"id":"h7","g":"h","n":"소방시설 점검","f":"","r":"ym:6,12:25","note":"6월 작동기능점검 · 12월 종합점검"},
+{"id":"y1","g":"y","n":"개인정보보호 교육","f":"e","note":"품질평가"},
+{"id":"y2","g":"y","n":"갑질 예방 교육","f":"e","note":"품질평가"},
+{"id":"y3","g":"y","n":"방재의 날","f":"e","r":"y:5-25"},
+{"id":"y4","g":"y","n":"국민안전의 날","f":"e","r":"y:4-16"},
+{"id":"y5","g":"y","n":"지구의 날 소등행사 홍보 시행","f":"e","r":"y:4-22"},
+{"id":"y6","g":"y","n":"안전 및 유지관리계획 수립 제출","f":"","r":"y:2-15","note":"제출 후 30일 이내 FMS 등록"},
+{"id":"y7","g":"y","n":"공기구비품 및 재물조사 실시","f":"","r":"y:1-25","note":"1월"},
+{"id":"y8","g":"y","n":"금주구역 지정","f":"","r":"y:2-12"},
+{"id":"y9","g":"y","n":"영업배상책임보험 갱신","f":"","r":"y:2-26","note":"3.31 만료"},
+{"id":"y10","g":"y","n":"광고 및 전단지 계약","f":"","r":"y:2-26"},
+{"id":"y11","g":"y","n":"그린E키퍼 행사 실시","f":"","r":"y:3-5"},
+{"id":"y12","g":"y","n":"각동 지하 난방 차압밸브 점검(오송밸브)","f":"","r":"y:3-11"},
+{"id":"y13","g":"y","n":"여성새로일하기 신청","f":"","r":"y:4-22","note":"(일자리창출) 043-253-3400"},
+{"id":"y14","g":"y","n":"일자리 정보제공(외부기관) · 일자리 프로그램 실시","f":"","r":"y:5-27"},
+{"id":"y15","g":"y","n":"하반기 승강기 유지보수업체","f":"","r":"y:7-15"},
+{"id":"y16","g":"y","n":"근로자 안전교육","f":"","r":"y:7-15"},
+{"id":"y17","g":"y","n":"KT 중계기 계약","f":"","r":"y:9-16","note":"10.9 계약만료 (2026년 기준)"},
+{"id":"s1","g":"s","n":"정온전선 점검대장","f":"k","note":"11월 ~ 2월","months":[11,12,1,2]},
+{"id":"s2","g":"s","n":"연휴대비 안전점검","f":"k","r":"hol","note":"설, 추석"},
+{"id":"s3","g":"s","n":"난방 과소세대 보고","f":"","r":"ym:1,2,3:25","note":"전월분 · 1~3월"},
+{"id":"s4","g":"s","n":"신규입주세대 실태조사","f":"","r":"ym:2,4,6,8,10,12:28","note":"두 달마다 · 직전 2개월분"},
+{"id":"s5","g":"s","n":"공동체활성화 프로그램 · 교육","f":"","r":"ym:2,6,9:10","note":"2월 스트레칭 · 6월 치매예방 · 9월 만성질환 식단 교육"},
+{"id":"s6","g":"s","n":"일자리게시판 홍보","f":"","r":"ym:3,9:23"},
+{"id":"p1","g":"p","n":"소방계획서 수립","f":"e","note":"재수립"},
+{"id":"p2","g":"p","n":"안전 환경관리 기본계획 수립","f":"e","note":"재수립"},
+{"id":"p3","g":"p","n":"승강기 운행관리규정 수립","f":"e"},
+{"id":"p4","g":"p","n":"전기안전관리규정 및 점검계획서 수립","f":"e"},
+{"id":"p5","g":"p","n":"방재근무 운영계획 수립","f":"e"},
+{"id":"p6","g":"p","n":"조경 수목 관리계획","f":"e"},
+{"id":"p7","g":"p","n":"위생관리계획 수립","f":"e"},
+{"id":"p8","g":"p","n":"중대(산업)재해 대응 매뉴얼","f":"e"},
+{"id":"p9","g":"p","n":"재난관리 위기대응 매뉴얼 및 개인별 임무카드","f":"e"},
+{"id":"p10","g":"p","n":"영상정보처리기기 운영관리 규정(CCTV)","f":"e"},
+{"id":"p11","g":"p","n":"보안업무 세부추진계획 수립","f":"e"},
+{"id":"p12","g":"p","n":"비상연락망 수립","f":"e","note":"재수립"},
+{"id":"p13","g":"p","n":"사이버 보안진단의 날 계획 수립","f":"e"},
+{"id":"p14","g":"p","n":"안전보건관리규정 수립","f":"e"},
+{"id":"p15","g":"p","n":"위험성평가 실시규정 수립","f":"e"},
+{"id":"p16","g":"p","n":"근로자 폭언 폭행 등 예방대책 방안 수립","f":"e","r":"y:12-31","note":"매년 말일까지 LH 보고"},
+{"id":"p17","g":"p","n":"적립금 연간 계획 수립","f":"e","note":"회계"},
+{"id":"p18","g":"p","n":"주거복지 종합계획 수립 보고","f":"e","note":"본사 공문 시행 시 지사 보고"},
+{"id":"p19","g":"p","n":"안전보건경영시스템 안전보건목표 및 추진계획 수립","f":"e","r":"y:1-28"},
+{"id":"p20","g":"p","n":"위험성 정기평가","f":"e","r":"y:3-26","note":"3월: 실시 공고 → 회의 · 교육 결과보고 → 정기평가 결과보고 → 감소대책 실행보고"},
+{"id":"l1","g":"l","n":"장비이력카드(시설물별)"},
+{"id":"l2","g":"l","n":"수신기 오동작 관리대장"},
+{"id":"l3","g":"l","n":"동지하 적치물 관리대장"},
+{"id":"l4","g":"l","n":"특별민원 관리대장"},
+{"id":"l5","g":"l","n":"관리/생활 민원처리대장"},
+{"id":"l6","g":"l","n":"민원사무처리부"},
+{"id":"l7","g":"l","n":"위생관리일지"},
+{"id":"l8","g":"l","n":"조경 수목 관리일지"},
+{"id":"l9","g":"l","n":"개인 영상정보(존재확인, 열람) 신청서"},
+{"id":"l10","g":"l","n":"개인 영상정보 관리대장"},
+{"id":"l11","g":"l","n":"재택근무 관리대장"},
+{"id":"l12","g":"l","n":"시설 설비별 수선유지 대장"},
+{"id":"l13","g":"l","n":"소방시설정비보완기록부"},
+{"id":"l14","g":"l","n":"균열관리대장"}
+]/*TASKS-END*/;
+// 설·추석 당일 (연휴대비 점검은 이틀 전으로 잡음). 해마다 확인 후 추가
+const HOL = /*HOL-START*/{"2027-02-07":"설","2027-09-15":"추석","2028-01-26":"설","2028-10-03":"추석"}/*HOL-END*/;
+// 공휴일 (2026-12-01 사용자: 달력에 공휴일도 표시). 대체공휴일 포함 · 해마다 관공서 달력과 대조해 추가할 것
+const PUB = {"2026-01-01":"신정","2026-02-16":"설 연휴","2026-02-17":"설날","2026-02-18":"설 연휴","2026-03-01":"삼일절","2026-03-02":"대체공휴일","2026-05-01":"근로자의 날","2026-05-05":"어린이날","2026-05-24":"부처님오신날","2026-05-25":"대체공휴일","2026-06-03":"지방선거","2026-06-06":"현충일","2026-08-15":"광복절","2026-08-17":"대체공휴일","2026-09-24":"추석 연휴","2026-09-25":"추석","2026-09-26":"추석 연휴","2026-10-03":"개천절","2026-10-05":"대체공휴일","2026-10-09":"한글날","2026-12-25":"성탄절",
+"2027-01-01":"신정","2027-02-06":"설 연휴","2027-02-07":"설날","2027-02-08":"설 연휴","2027-02-09":"대체공휴일","2027-03-01":"삼일절","2027-05-01":"근로자의 날","2027-05-05":"어린이날","2027-05-13":"부처님오신날","2027-06-06":"현충일","2027-08-15":"광복절","2027-08-16":"대체공휴일","2027-09-14":"추석 연휴","2027-09-15":"추석","2027-09-16":"추석 연휴","2027-10-03":"개천절","2027-10-04":"대체공휴일","2027-10-09":"한글날","2027-10-11":"대체공휴일","2027-12-25":"성탄절","2027-12-27":"대체공휴일"};
+const pubName=d=>PUB[ymd(d)]||"";
+const offDay=d=>d.getDay()===0||d.getDay()===6||!!PUB[ymd(d)];
+// 휴일·주말에 걸린 업무 → 바로 앞 근무일
+function prevWork(d){const x=new Date(d);do{x.setDate(x.getDate()-1);}while(offDay(x));return x;}
+const offNote=d=>offDay(d)?"→ "+md(prevWork(d))+"("+WD[prevWork(d).getDay()]+")까지":"";
+
+// 당직표 (관리소 게시판 사진, 손글씨 변경 반영). "날짜":"이름" 또는 "이름|메모". 달마다 추가
+const DUTY = /*DUTY-START*/{}/*DUTY-END*/;
+const duty = d => { const v = DUTY[ymd(d)]; if (!v) return null; const [name, memo] = v.split("|"); return {name, memo: memo || ""}; };
+
+// 당직 일지·수기 대장은 체크 없는 참고용 탭 (일일 일지는 당직자 몫)
+const GROUPS = [["m","이번 달"],["q","이번 분기"],["h","이번 반기"],["y","올해"],["p","계획서 수립"],["w","이번 주"],["s","그외"],["d","당직 일지"],["l","수기 대장"]];
+const REF = {d:"매일 · 당직자가 작성 (참고용)", l:"수기로 쓰는 대장 목록 (참고용)"};
+const WD = "일월화수목금토";
+// 정해진 날에만 하는 업무: wd(요일 [3,4]) 또는 lastn(매월 마지막 N일). 해당 없으면 null, 그날이면 true, 아니면 false
+// bgev: 달력에서 '부금독려'로 직접 고른 기간(bg 일정)에만 (2026-11-30 사용자: 마지막 5일 자동 대신 날짜 직접)
+function onDay(t,d){
+  if(t.bgev) return bgEvents().some(v=>evOn(v,d));
+  if(t.lastn) return d.getDate()>new Date(d.getFullYear(),d.getMonth()+1,0).getDate()-t.lastn;
+  if(t.wd) return t.wd.includes(d.getDay());
+  return null;
+}
+const pad = n => String(n).padStart(2,"0");
+const ymd = d => d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const md = d => (d.getMonth()+1)+"."+d.getDate();
+const T0 = new Date(); T0.setHours(0,0,0,0);
+
+function isoWeek(d){const t=new Date(d);t.setDate(t.getDate()+3-((t.getDay()+6)%7));const w1=new Date(t.getFullYear(),0,4);return t.getFullYear()+"-W"+pad(1+Math.round(((t-w1)/864e5-3+((w1.getDay()+6)%7))/7));}
+function periodKey(g,d){
+  const y=d.getFullYear(),m=d.getMonth()+1;
+  if(g==="d") return ymd(d);
+  if(g==="w") return isoWeek(d);
+  if(g==="m"||g==="s") return y+"-"+pad(m);
+  if(g==="q") return y+"-Q"+Math.ceil(m/3);
+  if(g==="h") return y+"-H"+(m<=6?1:2);
+  return String(y);
+}
+function periodLabel(g,d){
+  const y=d.getFullYear(),m=d.getMonth()+1,q=Math.ceil(m/3);
+  return {d:md(d)+" ("+WD[d.getDay()]+")",w:isoWeek(d).replace("-W","년 ")+"주차",m:y+"년 "+m+"월",q:y+"년 "+q+"분기 ("+(q*3-2)+"~"+(q*3)+"월)",h:y+"년 "+(m<=6?"상반기":"하반기"),y:y+"년",p:y+"년",s:y+"년 "+m+"월",l:"대장 목록 (수기로 쓰는 것)"}[g];
+}
+// 그 달에 날짜가 잡히는 업무: [{t, date}]
+function dueIn(y,m){
+  const out=[], last=new Date(y,m,0).getDate();
+  for(const t of TL){
+    if(!t.r) continue;
+    const a=t.r.split(":");
+    if(a[0]==="m"){
+      let day;
+      if(a[1]==="last") day=last;
+      else if(a[1]==="wed3"){const f=new Date(y,m-1,1).getDay();day=1+((3-f+7)%7)+14;}
+      else day=+a[1];
+      if(day<=last) out.push({t,date:new Date(y,m-1,day)});
+    }else if(a[0]==="ym"){
+      if(a[1].split(",").map(Number).includes(m)) out.push({t,date:new Date(y,m-1,+a[2])});
+    }else if(a[0]==="y"){
+      const [mm,dd]=a[1].split("-").map(Number); if(mm===m) out.push({t,date:new Date(y,m-1,dd)});
+    }else if(a[0]==="hol"){
+      for(const k in HOL){const h=new Date(k+"T00:00:00");h.setDate(h.getDate()-2);if(h.getFullYear()===y&&h.getMonth()+1===m) out.push({t,date:h,hol:HOL[k]});}
+    }
+  }
+  // 2026-12-02 사용자: 주말·공휴일에 걸린 업무는 바로 앞 근무일로 앞당겨 표시 (안내 글씨 없음). 기간(달·분기 등)이 바뀌면 원래 날 그대로
+  out.forEach(o=>{o.orig=o.date;if(offDay(o.date)){const p=prevWork(o.date);if(periodKey(o.t.g,p)===periodKey(o.t.g,o.date))o.date=p;}});
+  return out.filter(o=>!skipped(o.t,o.date)&&!skipped(o.t,o.orig)).sort((a,b)=>a.date-b.date);
+}
+
+let store={},TL=[];
+try{store=JSON.parse(localStorage.getItem("g4_year_v1")||"{}");}catch(e){}
+// 처음 연 날부터 '지남'을 셈 (그 전 업무까지 한꺼번에 빨갛게 뜨지 않게)
+let START=new Date(T0);
+try{const s=localStorage.getItem("g4_year_start");if(s)START=new Date(s+"T00:00:00");else localStorage.setItem("g4_year_start",ymd(T0));}catch(e){}
+const ck=(t,d)=>t.id+"@"+periodKey(t.g,d);
+const isDone=(t,d)=>!!store[ck(t,d)];
+// 오늘 체크한 것은 지난 업무라도 오늘 하루 목록에 남김 (잘못 눌렀을 때 바로 취소, 2026-11-24 사용자)
+const doneToday=(t,d)=>String(store[ck(t,d)]||"").slice(0,10)===ymd(T0);
+function saveStore(){try{localStorage.setItem("g4_year_v1",JSON.stringify(store));}catch(e){}}
+function toggle(t,d){const k=ck(t,d),on=!store[k];if(on)store[k]=ymd(T0);else delete store[k];saveStore();render();syncPush({op:"task",k,on,date:ymd(T0)});}
+
+// ── 직접 적는 일정 (2026-11-30 소장님 요청): 달력 칸을 눌러 적음 ──
+// 체크와 같은 길(op task)로 공용 기록 '년간업무'에 올림 → 키 ev:아이디, 값 JSON {d 날짜, t 내용, by 이름}. 시트 스크립트 수정 없음. 모두에게 똑같이 보임
+// 부금독려 기간(bg)은 일정 목록에서 빼고 부금독려방송 업무(w5)의 날짜로만 씀 → bgEvents()
+function userEvents(all){
+  const a=[];
+  for(const k in store){if(!k.startsWith("ev:"))continue;try{const v=JSON.parse(store[k]);if(v&&v.d&&(v.t||v.ty||v.bg)&&(all||!v.bg))a.push(Object.assign({k},v));}catch(e){}}
+  return a.sort((x,y)=>x.d<y.d?-1:x.d>y.d?1:x.k<y.k?-1:1);
+}
+const bgEvents=()=>userEvents(true).filter(v=>v.bg);
+function evSave(k,v){
+  if(v)store[k]=JSON.stringify(v);else delete store[k];
+  saveStore();render();syncPush({op:"task",k,on:!!v,date:v?store[k]:""});
+}
+// 이름·반복은 버튼으로 고름, 내용만 씀 (2026-11-30 사용자). 반복: '' 한 번 / d 매일 / w 매주(같은 요일) / m 매월(같은 날, 없는 날이면 말일)
+// 짬순 (2026-11-30 사용자)
+const WHO=["최종호","황성윤","이중근","박성진","김지원","이경재","신권희"];
+const REP=[["","한 번"],["d","매일"],["w","매주"],["m","매월"]];
+// 종류 ty: '' 일정 / v 휴가 (2026-11-30 사용자). 휴가는 사람 꼭 고름, 일정은 이름 칸 없음(2026-11-30 사용자: 누가 적었는지 필요 없음 — 예전에 이름 넣은 일정은 그대로 보임)
+// 휴가 = 하루 단위(시작 d ~ 끝 e) 또는 시간 단위 또는 시간(s~en, 30분 단위 — 시간제 휴가). 예전 h(반차) 기록도 그대로 보임
+// 부금독려 b: 기간만 고름 → 그 날짜들이 빨간 테두리로 이어짐 (값 {d, e, bg:1})
+// 출장 t (2026-12-01 사용자): 휴가와 같은 방식(사람·기간·시간), 표시만 🚗
+const TY=[["","일정"],["v","휴가"],["t","출장"],["b","부금독려"]];
+const tyName=v=>v.ty==="t"?"출장":v.ty==="h"?"반차":"휴가";
+const tyIcon=v=>v.ty==="t"?"🚗":"🌴";
+const HM=[];for(let m=8*60;m<=19*60;m+=30)HM.push(pad(Math.floor(m/60))+":"+pad(m%60));
+const hmShort=s=>s&&s.endsWith(":00")?String(+s.slice(0,2)):s?String(+s.slice(0,2))+":"+s.slice(3):"";
+function evText(v){return v.ty?(v.by+" "+tyName(v)+(v.s?" "+v.s+"~"+v.en:"")+(v.t?" · "+v.t:"")):v.t+(v.by?" · "+v.by:"");}
+const isVac=v=>!!v.ty;
+// 일정 완료 (2026-11-30 사용자: 원래 업무처럼 누르면 완료·빗금, 수정·삭제는 ✎). 키 evd:아이디@날짜 (반복 일정은 날짜마다). 휴가는 완료 없음
+// 기간 일정(e 있음, 휴가 아님)은 시작일 하나로 완료 — 한 번 누르면 기간 전체 완료
+const evdKey=(v,d)=>"evd:"+v.k.slice(3)+"@"+(v.e?v.d:ymd(d));
+const evDone=(v,d)=>!isVac(v)&&!!store[evdKey(v,d)];
+const evDoneToday=(v,d)=>String(store[evdKey(v,d)]||"").slice(0,10)===ymd(T0);
+function evToggle(v,d){if(isVac(v))return;const k=evdKey(v,d),on=!store[k];if(on)store[k]=ymd(T0);else delete store[k];saveStore();render();syncPush({op:"task",k,on,date:ymd(T0)});}
+// 지난 날 못 한 일정 (한 번짜리, 14일 안, 처음 연 날 이후) — 원래 업무의 '지남'과 같게. 오늘 체크한 것은 오늘 하루 남김
+function evOverdue(){
+  const a=[];
+  for(const v of userEvents()){if(isVac(v)||v.rep)continue;const d=new Date((v.e||v.d)+"T00:00:00");
+    if(d<T0&&d>=START&&(T0-d)/864e5<=14&&(!evDone(v,d)||evDoneToday(v,d)))a.push({v,d});}
+  return a;
+}
+function penBtn(d,v){const p=el("button","pen","✎");p.type="button";p.title="수정·삭제";p.onclick=x=>{x.stopPropagation();openEd(d,v);};return p;}
+function evOn(v,d){
+  const s=ymd(d);if(s<v.d)return false;
+  if(v.e)return s<=v.e;
+  if(!v.rep)return s===v.d;
+  const st=new Date(v.d+"T00:00:00");
+  if(v.rep==="d")return true;
+  if(v.rep==="w")return d.getDay()===st.getDay();
+  if(v.rep==="m")return d.getDate()===Math.min(st.getDate(),new Date(d.getFullYear(),d.getMonth()+1,0).getDate());
+  return false;
+}
+function repLabel(v){return v.rep?({d:"매일",w:"매주 "+WD[new Date(v.d+"T00:00:00").getDay()]+"요일",m:"매월 "+(+v.d.slice(8))+"일"})[v.rep]:"";}
+// opt: 고른 것을 다시 누르면 풀림 (일정 이름은 선택)
+function chips(list,cur,onPick,opt){
+  const w=el("div","chs");
+  for(const [val,lb] of list){const b=el("button","ch"+(val===cur?" on":""),lb);b.type="button";
+    b.onclick=()=>{const off=opt&&b.classList.contains("on");w.querySelectorAll(".ch").forEach(x=>x.classList.remove("on"));if(off){onPick("");return;}b.classList.add("on");onPick(val);};w.append(b);}
+  return w;
+}
+// '+N개 더' 누르면 그날 일정 전체 목록 (누르면 고치기, 아래에 새로 적기)
+function renderDay(d,list){
+  const bg=el("div","edbg"),box=el("div","ed"),close=()=>bg.remove();
+  box.append(el("h3",null,md(d)+" ("+WD[d.getDay()]+") 일정 "+list.length+"개"));
+  for(const v of list){const r=el("button","dayi"+(isVac(v)?" vac":"")+(v.ty==="t"?" trip":""),evText(v));r.onclick=()=>{close();openEd(d,v);};box.append(r);}
+  const bt=el("div","bt"),c=el("button",null,"닫기"),n=el("button","pri","새 일정 추가");
+  c.onclick=close;n.onclick=()=>{close();openEd(d);};bt.append(c,n);box.append(bt);
+  bg.append(box);bg.onclick=e=>{if(e.target===bg)close();};document.body.append(bg);
+}
+function openEd(d,ev){
+  if(ev&&ev.hn)return; // 홈넷 자동 휴가는 홈넷에서 고침 (여기서 고쳐도 다음 갱신 때 되돌아감)
+  const bg=el("div","edbg"),box=el("div","ed"),close=()=>bg.remove();
+  const d0=ev?new Date(ev.d+"T00:00:00"):d;
+  const h3=el("h3");
+  const t=el("input");t.maxLength=80;t.value=ev?ev.t:"";
+  let me="";try{me=localStorage.getItem("g4_me")||"";}catch(e){}
+  let ty=ev?(ev.ty||""):"",who=ev?(ev.by||""):"",rep=ev?(ev.rep||""):"";
+  const whoList=WHO.map(n=>[n,n]);if(who&&!WHO.includes(who))whoList.push([who,who]);
+  const lbWho=el("div","lbl"),whoBox=el("div"),repWrap=el("div","grp"),endWrap=el("div","grp"),modeWrap=el("div","grp"),timeWrap=el("div","tm"),msg=el("div","hint");
+  // 휴가 기간: 시작일 ~ 끝일 둘 다 고름 (2026-11-30 사용자). 시간 휴가는 시작일 하루만
+  const st=el("input");st.type="date";st.value=ymd(d0);
+  const end=el("input");end.type="date";end.min=st.value;end.value=ev&&ev.e?ev.e:ymd(d0);
+  const tilde=el("span",null,"~");
+  st.onchange=()=>{end.min=st.value;if(end.value<st.value)end.value=st.value;};
+  let mode=ev&&ev.s?"t":"a";
+  const sel=v0=>{const s=el("select");for(const h of HM){const o=el("option",null,h);o.value=h;s.append(o);}s.value=v0;return s;};
+  const ts=sel(ev&&ev.s?ev.s:"09:00"),te=sel(ev&&ev.en?ev.en:"11:00");
+  timeWrap.append(ts,el("span",null,"~"),te);
+  repWrap.append(el("div","lbl","반복"),chips(REP,rep,v=>{rep=v;sync();}));
+  let isBg=!!(ev&&ev.bg);
+  const dRow=el("div","tm");dRow.append(st,tilde,end);
+  endWrap.append(el("div","lbl","날짜 (하루짜리면 그대로 두세요)"),dRow);
+  modeWrap.append(el("div","lbl","언제"),chips([["a","하루 단위"],["t","시간 단위"]],mode,v=>{mode=v;sync();}));
+  const drawWho=()=>{whoBox.innerHTML="";whoBox.append(chips(whoList,who,v=>{who=v;},!ty));};
+  // 종류에 따라 칸 바꿈: 휴가는 사람 꼭, 내용은 메모(선택), 반복 없음
+  const sync=()=>{
+    // 2026-12-01 사용자: "적기·고치기" 대신 추가·수정 / 제목에 날짜를 크게
+    const dl=(d0.getMonth()+1)+"월 "+d0.getDate()+"일 ("+WD[d0.getDay()]+")";
+    h3.textContent=ty?(tyName({ty})+(ev?" 수정":" 추가")):isBg?(ev?"부금독려방송 기간 수정":"부금독려방송 기간 추가"):dl+(ev&&ev.rep?" 부터":"")+(ev?" 일정 수정":" 일정 추가");
+    s.textContent=ev?"수정":"추가";
+    t.placeholder=ty==="t"?"메모 (안 써도 됨, 예: 지사 회의)":ty?"메모 (안 써도 됨, 예: 오후)":isBg?"메모 (안 써도 됨)":"내용 (예: 소방 점검 업체 방문 10시)";
+    lbWho.textContent="누가";
+    if(ty&&!who&&WHO.includes(me))who=me;
+    // 일정도 기간(시작~끝) 가능, 반복 일정은 하루짜리라 기간 숨김
+    const tm=ty&&mode==="t";
+    lbWho.hidden=whoBox.hidden=!ty;repWrap.hidden=!!ty||isBg;modeWrap.hidden=!ty;endWrap.hidden=!ty&&!isBg&&!!rep;timeWrap.hidden=!tm;
+    tilde.hidden=end.hidden=tm;endWrap.firstChild.textContent=tm?"날짜 · 시간":"날짜 (하루짜리면 그대로 두세요)";drawWho();
+  };
+  const bt=el("div","bt");
+  if(ev){const x=el("button","del",ev.rep?"반복 일정 삭제":"삭제");x.onclick=()=>{evSave(ev.k,null);close();};bt.append(x);}
+  if(ev&&!ev.ty&&!ev.bg){const dn=evDone(ev,d),k=el("button",null,dn?"완료 취소":"✓ 완료");k.title=md(d)+" 완료 표시";k.onclick=()=>{evToggle(ev,d);close();};bt.append(k);}
+  const c=el("button",null,"취소");c.onclick=close;
+  const s=el("button","pri","저장");
+  s.onclick=()=>{
+    const v=t.value.trim();
+    if(ty&&!who){msg.textContent="누구인지 골라 주세요.";return;}
+    if(ty&&mode==="t"&&te.value<=ts.value){msg.textContent="끝 시간이 시작 시간보다 뒤여야 합니다.";return;}
+    if(!ty&&!isBg&&!v){t.focus();return;}
+    try{if(who)localStorage.setItem("g4_me",who);}catch(e){}
+    const o={d:ymd(d0),t:v,by:ty?who:(ev&&!ev.ty&&!ev.bg&&ev.by||"")};
+    if(st.value&&(ty||isBg||!rep))o.d=st.value;
+    if(ty){o.ty=ty==="t"?"t":"v";if(mode==="t"){o.s=ts.value;o.en=te.value;}else if(end.value>o.d)o.e=end.value;}
+    else if(isBg){o.bg=1;o.by="";if(end.value>o.d)o.e=end.value;}
+    else{if(rep)o.rep=rep;else if(end.value>o.d)o.e=end.value;}
+    evSave(ev?ev.k:"ev:"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),o);close();
+  };
+  bt.append(c,s);
+  endWrap.append(timeWrap);
+  box.append(h3,el("div","lbl","종류"),chips(TY,ty==="t"?"t":ty?"v":isBg?"b":"",v=>{ty=v==="v"||v==="t"?v:"";isBg=v==="b";sync();}),t,lbWho,whoBox,modeWrap,repWrap,endWrap,
+    el("div","hint","모든 직원 PC 달력에 같이 보입니다."+(ev&&ev.rep?" 반복 일정은 고치면 모든 날짜가 같이 바뀝니다.":"")),msg,bt);
+  msg.className="hint err";
+  sync();
+  bg.append(box);
+  bg.onclick=e=>{if(e.target===bg)close();};
+  box.onkeydown=e=>{if(e.key==="Enter")s.click();else if(e.key==="Escape")close();};
+  document.body.append(bg);t.focus();
+}
+
+// ── 공용 기록(구글 시트) 연동: 체크를 모든 PC·아침 알림 카드가 같이 봄 (2026-11-20) ──
+// 접속 열쇠는 통합 조회 페이지가 이 브라우저에 만들어 둔 것(g4_k)을 씀 → 이 파일에는 열쇠 없음
+const SYNC_URL="https://script.google.com/macros/s/AKfycbySUZQS3ZkAQpwK806avtfEzLR4dB7IVy_CUcvcVJkgkd6TG8thso_0Zdu3kacwC8we_A/exec";
+const SYNC_SALT="da2dd1ca7d2dbaba2762fecf35dd91c5";
+let syncState={ok:null,msg:"연결 중…"},syncBusy=false;
+// 연결 상태는 통합 조회와 같이 씀 (g4_sync_ok): 10분 안에 연결됐으면 페이지를 옮겨도 '연결됨'으로 바로 시작 (2026-11-25 사용자)
+try{const s=JSON.parse(localStorage.getItem("g4_sync_ok")||"null");if(s&&Date.now()-s.t<600000)syncState={ok:true,msg:"공용 기록 연결됨 · "+s.hm};}catch(e){}
+function syncQ(){try{return JSON.parse(localStorage.getItem("g4_year_q")||"[]");}catch(e){return[];}}
+function syncQSave(q){try{localStorage.setItem("g4_year_q",JSON.stringify(q));}catch(e){}}
+function syncAuth(){
+  try{const c=JSON.parse(localStorage.getItem("g4_k")||"null");if(c&&c.t===SYNC_SALT){const raw=atob(c.k);return[...raw.slice(64,96)].map(ch=>ch.charCodeAt(0).toString(16).padStart(2,"0")).join("");}}catch(e){}
+  return null;
+}
+function syncPush(op){syncQSave(syncQ().concat([op]));syncFlush();}
+async function syncFlush(){
+  if(syncBusy)return;const auth=syncAuth();
+  if(!auth){syncState={ok:false,msg:"공용 기록 연결 안 됨 · 통합 조회 페이지를 이 브라우저에서 한 번 열어 주세요"};renderSync();return;}
+  syncBusy=true;
+  try{
+    const q=syncQ();
+    const r=await fetch(SYNC_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({auth,by:"",ops:q,have:"meta"})});
+    const j=await r.json();if(!j.ok)throw new Error(j.error||"error");
+    if(!j.tasks)throw new Error("시트 스크립트가 예전 버전");
+    if(q.length)syncQSave(syncQ().slice(q.length));
+    // 시트가 기준. 아직 못 보낸 체크는 그 위에 다시 얹음
+    const s={};j.tasks.forEach(t=>{s[t.k]=t.d||"1";});
+    syncQ().forEach(o=>{if(o.on)s[o.k]=o.date;else delete s[o.k];});
+    const changed=JSON.stringify(s)!==JSON.stringify(store);store=s;saveStore();
+    const n=new Date(),hm=pad(n.getHours())+":"+pad(n.getMinutes());syncState={ok:true,msg:"공용 기록 연결됨 · "+hm};
+    try{localStorage.setItem("g4_sync_ok",JSON.stringify({t:Date.now(),hm}));}catch(e){}
+    if(changed)render();
+    // 직원용: 업무 목록·당직표가 새로 올라왔으면 그것만 받음 (다른 자료는 지금 버전을 보내서 빼고 받음)
+    if(STAFF&&j.blobs&&j.blobs.year&&(blobCache().year||{}).ver!==j.blobs.year){
+      const have=Object.assign({},j.blobs,{year:""});
+      const r2=await fetch(SYNC_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({auth,by:"",ops:[],have})});
+      const j2=await r2.json();
+      if(j2.ok&&j2.data&&j2.data.year){
+        const c=blobCache();c.year={ver:j2.blobs.year,data:j2.data.year};
+        try{localStorage.setItem("g4_blobs",JSON.stringify(c));}catch(e){}
+        if(await yearApply(j2.data.year))render();
+      }
+    }
+  }catch(e){syncState={ok:false,msg:"공용 기록 연결 실패 · 체크는 이 PC에 두었다가 다음에 보냄"};try{localStorage.removeItem("g4_sync_ok");}catch(e2){}}
+  finally{syncBusy=false;renderSync();}
+}
+// 시트 보관 자료 풀기 (통합 조회와 같은 방식): [IV 16 | 암호문 | HMAC 32], 열쇠는 g4_k (암호화 0~31, 위조 확인 32~63)
+function blobCache(){try{return JSON.parse(localStorage.getItem("g4_blobs")||"{}");}catch(e){return{};}}
+async function blobOpen(id,b64){
+  const c=JSON.parse(localStorage.getItem("g4_k")||"null");if(!c||c.t!==SYNC_SALT)throw new Error("열쇠 없음");
+  const raw=Uint8Array.from(atob(c.k),ch=>ch.charCodeAt(0));
+  const enc=await crypto.subtle.importKey("raw",raw.slice(0,32),"AES-CBC",false,["decrypt"]);
+  const mac=await crypto.subtle.importKey("raw",raw.slice(32,64),{name:"HMAC",hash:"SHA-256"},false,["verify"]);
+  const all=Uint8Array.from(atob(b64),ch=>ch.charCodeAt(0)),iv=all.slice(0,16),ct=all.slice(16,-32),sig=all.slice(-32),idb=new TextEncoder().encode(id);
+  const msg=new Uint8Array(idb.length+16+ct.length);msg.set(idb);msg.set(iv,idb.length);msg.set(ct,idb.length+16);
+  if(!await crypto.subtle.verify("HMAC",mac,sig,msg))throw new Error("위조 확인 실패");
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-CBC",iv},enc,ct)));
+}
+// 받은 업무 목록·연휴·당직표로 바꿔 끼움. 바뀌었으면 true
+async function yearApply(b64){
+  let v;try{v=await blobOpen("year",b64);}catch(e){console.warn(e);return false;}
+  document.getElementById("newver").hidden=!(v.app>APP_VER);
+  const before=JSON.stringify([TASKS,HOL,DUTY]);
+  if(Array.isArray(v.tasks)){TASKS.length=0;v.tasks.forEach(t=>TASKS.push(t));}
+  if(v.hol){Object.keys(HOL).forEach(k=>delete HOL[k]);Object.assign(HOL,v.hol);}
+  if(v.duty){Object.keys(DUTY).forEach(k=>delete DUTY[k]);Object.assign(DUTY,v.duty);}
+  return JSON.stringify([TASKS,HOL,DUTY])!==before;
+}
+function renderSync(){const e=document.getElementById("sync");if(!e)return;e.textContent=syncState.msg;e.className="sync"+(syncState.ok===true?" ok":syncState.ok===false?" bad":"");}
+
+function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;}
+function tags(t){const w=el("span","tags");if(t.f&&t.f.includes("k"))w.append(el("span","tag k","코넥스"));if(t.f&&t.f.includes("e"))w.append(el("span","tag e","결재"));if(t.f&&t.f.includes("h"))w.append(el("span","tag h","홈페이지"));return w;}
+function dlabel(d){const n=Math.round((d-T0)/864e5);return n===0?"오늘":n>0?"D-"+n:(-n)+"일 지남";}
+
+function renderUp(){
+  const box=document.getElementById("up");box.innerHTML="";
+  const end=new Date(T0);end.setDate(end.getDate()+14);
+  let occ=[];
+  for(let i=-1;i<=1;i++){const d=new Date(T0.getFullYear(),T0.getMonth()+i,1);occ=occ.concat(dueIn(d.getFullYear(),d.getMonth()+1));}
+  occ=occ.filter(o=>o.date<=end&&(o.date>=T0||((!isDone(o.t,o.date)||doneToday(o.t,o.date))&&o.date>=START&&(T0-o.date)/864e5<=45)));
+  // 직접 적은 일정: 14일 안의 날짜마다 (매일 반복은 오늘만 — 목록이 매일 줄로 차지 않게)
+  // 2026-12-02 사용자: 앞으로 2주에는 휴가 안 넣음 (달력 칸에서 보면 됨). 출장·일정은 그대로
+  const evs=userEvents().filter(v=>!(v.ty==="v"||v.ty==="h")),uev=evOverdue().map(x=>({v:x.v,dv:+x.d}));
+  for(let i=0;i<=14;i++){const d=new Date(T0);d.setDate(d.getDate()+i);for(const v of evs)if(evOn(v,d)&&(v.rep!=="d"||i===0))uev.push({v,dv:+d});}
+  if(!occ.length&&!uev.length){box.append(el("div","empty","14일 안에 날짜가 정해진 업무가 없습니다."));return;}
+  // 같은 날짜끼리 묶음: 날짜 머리 + 업무 줄 (직접 적은 일정도 같이)
+  const days=[...new Set(occ.map(o=>+o.date).concat(uev.map(x=>x.dv)))].sort((a,b)=>a-b);
+  for(const dv of days){
+    const d=new Date(dv),n=Math.round((d-T0)/864e5),os=occ.filter(o=>+o.date===dv),us=uev.filter(x=>x.dv===dv).map(x=>x.v);
+    const chk=[...os.map(o=>isDone(o.t,o.date)),...us.filter(v=>!isVac(v)).map(v=>evDone(v,d))];
+    const allDone=chk.length>0&&chk.every(Boolean)&&!us.some(isVac);
+    const g=el("div","ug"+(allDone?" done":n<0?" over":n<=3?" soon":""));
+    const h=el("div","uh");
+    {const dt=el("span","dt",md(d)+" ("+WD[d.getDay()]+")");if(pubName(d))dt.append(el("span","pubn"," "+pubName(d)));h.append(dt);}
+    h.append(el("span","bd",allDone?"✓ 완료":dlabel(d)));
+    g.append(h);
+    for(const o of os){
+      const done=isDone(o.t,o.date),r=el("div","ui"+(done?" done":""));
+      const c=el("input");c.type="checkbox";c.checked=done;r.append(c);
+      r.append(el("span","nm",o.t.n+(o.hol?" · "+o.hol+" 연휴 전":"")));
+      r.append(tags(o.t),taskPen(o.t,o.date));
+      r.title="눌러서 완료 표시";r.onclick=()=>toggle(o.t,o.date);
+      g.append(r);
+    }
+    // 직접 적은 일정: 원래 업무처럼 누르면 완료, ✎로 고치기. 휴가는 체크 없이 누르면 고치기
+    for(const v of us.sort((a,b)=>(isVac(b)?1:0)-(isVac(a)?1:0))){
+      const vac=isVac(v),done=evDone(v,d),r=el("div","ui uev2"+(vac?" vac":"")+(v.ty==="t"?" trip":"")+(done?" done":""));
+      if(!vac){const c=el("input");c.type="checkbox";c.checked=done;r.append(c);}
+      const nm=el("span","nm",evText(v));if(v.rep)nm.append(el("span","rp",repLabel(v)));r.append(nm);
+      if(vac){r.title="눌러서 수정·삭제";r.onclick=()=>openEd(d,v);}
+      else{r.append(penBtn(d,v));r.title="눌러서 완료 표시";r.onclick=()=>evToggle(v,d);}
+      g.append(r);
+    }
+    box.append(g);
+  }
+}
+
+let calM=new Date(T0.getFullYear(),T0.getMonth(),1);
+function renderCal(){
+  const y=calM.getFullYear(),m=calM.getMonth()+1;
+  document.getElementById("calt").textContent=y+"년 "+m+"월";
+  const due=dueIn(y,m),evs=userEvents(),tb=document.getElementById("cal");tb.innerHTML="";
+  const hr=el("tr");for(const w of WD)hr.append(el("th",null,w));tb.append(hr);
+  const start=new Date(y,m-1,1-new Date(y,m-1,1).getDay());
+  for(let r=0;r<6;r++){
+    const tr=el("tr");
+    for(let c=0;c<7;c++){
+      const d=new Date(start);d.setDate(start.getDate()+r*7+c);
+      const td=el("td",(d.getMonth()+1!==m?"o":"")+(+d===+T0?" t":"")+(d<T0&&y===T0.getFullYear()&&m===T0.getMonth()+1?" past":"")); // 지난 날 흐리게는 이번 달에서만 (2026-12-01 사용자)
+      const dn=el("div","dn");dn.append(el("span","dnum",d.getDate()));if(+d===+T0)dn.append(el("span","todayl","오늘"));if(d.getMonth()+1===m&&pubName(d)){td.classList.add("pub");dn.append(el("span","pubn",pubName(d)));}
+      td.append(dn);
+      // 요일마다 하는 일 (TASKS의 wd: [4,5] = 목·금) — 2026-11-25 사용자 '목금에 빨간 테두리로 부금독려방송'
+      // 2026-11-27 사용자: 부금독려방송은 매주 수·목 대신 매월 마지막 5일 (lastn: 5)
+      // 2026-11-30 사용자: 부금독려방송은 달력에서 '부금독려'로 기간을 직접 고름(bgev) — 글씨를 누르면 그 기간 수정·삭제
+      if(d.getMonth()+1===m) for(const t of TL.filter(t=>onDay(t,d))){
+        td.classList.add("wk");const l=el("span","wkl","📢 "+(t.cal||t.n));l.title=t.n+(t.note?" · "+t.note:"");
+        if(t.bgev){const bv=bgEvents().find(v=>evOn(v,d));if(bv){if(bv.t)l.title+=" · "+bv.t;l.title+=" — 눌러서 기간 수정·삭제";l.classList.add("bgl");l.onclick=x=>{x.stopPropagation();openEd(d,bv);};}}
+        dn.append(l);
+      }
+      // 당직자: 칸 오른쪽 아래 작게 (여러 직원이 같이 봄)
+      const du=d.getMonth()+1===m&&duty(d);
+      if(du){const s=el("span","dy",du.name);s.title="당직 "+du.name;td.append(s);
+        if(du.memo){const mm=el("span","memo",du.memo);mm.title=du.memo;td.append(mm);}}
+      // 업무 이름은 원래 이름 그대로 (2026-11-20 사용자)
+      // 2026-12-01 개편: 하루에 업무가 5개 이상이면 3개만 보이고 '+N개 더' (누르면 그날 업무 목록에서 체크)
+      if(d.getMonth()+1===m){
+        const dd=due.filter(o=>+o.date===+d),cap=dd.length; // 2026-12-01 사용자: 더 보기 없이 전부 한 줄씩
+        for(const o of dd.slice(0,cap)){
+          const e=el("span","ev"+(isDone(o.t,o.date)?" done":""),o.t.qn?o.t.qn[Math.ceil((o.date.getMonth()+1)/3)-1]+" 점검":o.t.n);e.title=o.t.n+" — 눌러서 완료 표시 · ✎ 수정·삭제";e.onclick=()=>toggle(o.t,o.date);e.prepend(taskPen(o.t,o.date));td.append(e);
+        }
+        if(dd.length>cap){const left=dd.slice(cap),nd=left.filter(o=>!isDone(o.t,o.date)).length;
+          const mo=el("span","ev more","+"+left.length+"개 더"+(nd<left.length?" ("+(left.length-nd)+" 완료)":""));
+          mo.title=left.map(o=>o.t.n).join("\n")+"\n— 눌러서 전체 보기";mo.onclick=x=>{x.stopPropagation();dayTasks(d,dd);};td.append(mo);}
+      }
+      // 직접 적은 일정 + 빈 곳을 누르면 적는 창 (2026-11-30 소장님 요청)
+      if(d.getMonth()+1===m){
+        td.classList.add("m");const a=el("span","add","+");dn.append(a);td.title="눌러서 일정 추가";
+        // 한 칸에 3개까지, 넘으면 '+N' (마우스를 올리면 나머지 목록) — 칸이 길어지지 않게
+        // 휴가 먼저(점선 테두리, 체크 없음 — 누르면 고치기). 일정은 원래 업무처럼 누르면 완료(빗금), ✎로 수정·삭제
+        // 2026-11-30 사용자: 휴가는 날짜 옆 줄에 '🌴이름'만 (상자 때문에 아래 글씨가 밀려 어색) — 누르면 고치기, 3개 제한에 안 셈
+        // 2026-12-02 사용자: 여러 명이면 날짜 옆에 붙어 들쭉날쭉 → 날짜 아래 띠 한 줄로 묶음 (🌴 휴가·반차 / 🚗 출장), 시간제는 '이름 13~18'
+        //   홈넷(DMS)에서 자동으로 올린 휴가(hn)는 고치기 없음(다음 갱신 때 덮어씀), 결재 전(pend)은 흐리게
+        {const vs=evs.filter(v=>isVac(v)&&evOn(v,d));
+         if(vs.length){const box=el("div","vacrow");
+          for(const [ic,cls,list] of [["🌴","",vs.filter(v=>v.ty!=="t")],["🚗"," trip",vs.filter(v=>v.ty==="t")]]){
+            if(!list.length)continue;const ln=el("div","vacg"+cls);ln.append(el("span","vi",ic));
+            list.forEach((v,i)=>{if(i)ln.append(el("span","sep","·"));
+              const l=el("span","vn"+(v.pend?" pend":""),v.by+(v.s?" "+hmShort(v.s)+"~"+hmShort(v.en):v.ty==="h"?" 반차":""));
+              l.title=evText(v)+(v.e?" · "+v.d.slice(5)+"~"+v.e.slice(5):"")+(v.hn?" — 홈넷 휴가(자동)":" — 눌러서 수정·삭제");
+              l.onclick=x=>{x.stopPropagation();if(!v.hn)openEd(d,v);};ln.append(l);});
+            box.append(ln);}
+          td.insertBefore(box,dn.nextSibling);}}
+        const dv=evs.filter(v=>!isVac(v)&&evOn(v,d));
+        for(const v of dv.slice(0,dv.length>3?2:3)){
+          const vac=isVac(v),e=el("span","uev"+(vac?" vac":"")+(evDone(v,d)?" done":""),evText(v));if(v.rep)e.append(el("span","rp","🔁"));
+          e.title=evText(v)+(v.rep?" · "+repLabel(v):"")+(v.e?" · "+v.d.slice(5)+"~"+v.e.slice(5):"")+(vac?" — 눌러서 수정·삭제":" — 눌러서 완료 표시 · ✎ 수정·삭제");
+          if(vac)e.onclick=x=>{x.stopPropagation();openEd(d,v);};
+          else{e.append(penBtn(d,v));e.onclick=x=>{x.stopPropagation();evToggle(v,d);};}
+          td.append(e);
+        }
+        if(dv.length>3){const mo=el("span","uev more","+"+(dv.length-2)+"개 더");mo.title=dv.slice(2).map(evText).join("\n");
+          mo.onclick=x=>{x.stopPropagation();renderDay(d,dv);};td.append(mo);}
+        td.onclick=x=>{if(x.target.closest(".ev"))return;openEd(d);};
+      }
+      tr.append(td);
+    }
+    tb.append(tr);
+    if(new Date(start.getTime()+(r+1)*7*864e5).getMonth()+1!==m&&r>=4)break;
+  }
+  // 요일 칸 묶음: 옆·위아래 칸도 묶음이면 그쪽 선은 안 그음 → 바깥 테두리만. 글씨는 맨 첫 칸에만
+  const R=[...tb.querySelectorAll("tr")].slice(1).map(tr=>[...tr.children]);
+  const W=(r,c)=>!!(R[r]&&R[r][c]&&R[r][c].classList.contains("wk"));
+  R.forEach((row,r)=>row.forEach((td,c)=>{
+    if(!W(r,c))return;
+    const s=[];
+    if(!W(r-1,c))s.push("inset 0 2px var(--red)");
+    if(!W(r+1,c))s.push("inset 0 -2px var(--red)");
+    if(!W(r,c-1))s.push("inset 2px 0 var(--red)");
+    if(!W(r,c+1))s.push("inset -2px 0 var(--red)");
+    td.style.boxShadow=s.join(",")||"none";
+    // 글씨는 이어진 기간의 첫 칸에만 (전날 칸도 묶음이면 지움) — 한 달에 기간이 둘이면 각각 첫 칸
+    if(c>0?W(r,c-1):W(r-1,6))td.querySelectorAll(".wkl").forEach(x=>x.remove());
+  }));
+}
+
+// 열 때는 늘 첫 화면(이번 달 탭)으로
+let tab="m";
+// 뒤로가기로 돌아와도 처음 열었을 때 화면으로
+addEventListener("pageshow",e=>{if(e.persisted)location.reload();});
+function renderTabs(){
+  const box=document.getElementById("tabs");box.innerHTML="";
+  const M=T0.getMonth()+1,Q=Math.ceil(M/3);
+  const NAME={m:M+"월",q:Q+"분기",h:M<=6?"상반기":"하반기",y:T0.getFullYear()+"년"};
+  for(const [g,label0] of GROUPS){
+    const label=NAME[g]||label0;
+    const ts=TL.filter(t=>t.g===g),b=el("button","tab"+(g===tab?" on":""));
+    b.append(el("span",null,label));
+    if(REF[g]) b.classList.add("ref");
+    else{const dn=ts.filter(t=>isDone(t,T0)).length;b.append(el("span","ct",dn+"/"+ts.length));}
+    b.onclick=()=>{tab=g;try{localStorage.setItem("g4_year_tab",g);}catch(e){}render();};
+    box.append(b);
+  }
+  if(!GROUPS.some(x=>x[0]===tab)) tab="m";
+  const ref=!!REF[tab];
+  const ts=TL.filter(t=>t.g===tab),list=document.getElementById("list");list.innerHTML="";
+  document.getElementById("per").textContent=ref?REF[tab]:periodLabel(tab,T0);
+  const dn=ts.filter(t=>isDone(t,T0)).length;
+  document.getElementById("bar").style.width=(ref?0:ts.length?dn*100/ts.length:0)+"%";
+  document.querySelector(".prog").style.display=ref?"none":"";
+  const y=T0.getFullYear(),m=T0.getMonth()+1;
+  const nx=new Date(y,m,1),near=[...dueIn(y,m),...dueIn(nx.getFullYear(),nx.getMonth()+1)];
+  for(const t of ts){
+    const r=el("div","row"+(ref?" refrow":"")),done=!ref&&isDone(t,T0);if(done)r.classList.add("done");
+    if(!ref){const c=el("input");c.type="checkbox";c.checked=done;c.onchange=()=>toggle(t,T0);r.append(c);}
+    else r.append(el("span","dot"));
+    const nm=el("span","nm",t.n);
+    let note=t.note||"";
+    if(t.qn) note="이번 분기: "+t.qn[Math.ceil(m/3)-1];
+    if(t.months) note+=(t.months.includes(m)?" · 지금 기간":" · 지금은 기간 아님");
+    if(note){nm.append(el("br"));nm.append(el("span","note",note));}
+    r.append(nm);
+    // 2026-12-01 개편: 날짜 · 남은 날 · 칸(코넥스·결재·홈페이지)을 열로 맞춤 — 없는 칸은 빈자리로 두어 줄이 들쭉날쭉하지 않게
+    let od=null;const dc=el("span","cdate"),bc=el("span","cdd");
+    if(t.r){
+      // 이번 기간 안의 날짜(없으면 다음 날짜)
+      const o=near.find(o=>o.t===t&&periodKey(t.g,o.date)===periodKey(t.g,T0))||near.find(o=>o.t===t&&o.date>=T0);
+      if(o){od=o.date;const n=Math.round((o.date-T0)/864e5);dc.textContent=md(o.date)+" ("+WD[o.date.getDay()]+")";
+        if(!ref){bc.textContent=done?"완료":n<0?(-n)+"일 지남":n===0?"오늘":"D-"+n;
+          bc.classList.add(done?"ok":n<0&&o.date>=START?"over":n<=3?"soon":n<=7?"near":"far");}}
+      else if(t.r.startsWith("y:")){const [mm,dd]=t.r.slice(2).split("-");dc.textContent="매년 "+mm+"."+dd;}
+    }else if(!ref&&done){bc.textContent="완료";bc.classList.add("ok");}
+    r.append(dc,bc,tags(t));
+    if(!ref)r.append(taskPen(t,od));
+    list.append(r);
+  }
+}
+// 맨 위: 오늘 할 일(매일 업무 + 오늘·못 한 날짜 업무 + 월요일엔 주간 업무) + 기간별 남은 개수
+function renderHero(){
+  const items=[],wk=T0.getDay()>=1&&T0.getDay()<=5;
+  let occ=[];
+  for(let i=-1;i<=0;i++){const d=new Date(T0.getFullYear(),T0.getMonth()+i,1);occ=occ.concat(dueIn(d.getFullYear(),d.getMonth()+1));}
+  for(const o of occ){
+    if(+o.date===+T0) items.push({t:o.t,d:o.date,cls:"td",bd:"오늘"});
+    else if(o.date<T0&&o.date>=START&&(!isDone(o.t,o.date)||doneToday(o.t,o.date))) items.push({t:o.t,d:o.date,cls:"over",bd:md(o.date)+" · "+Math.round((T0-o.date)/864e5)+"일 지남"});
+  }
+  // 일일 일지는 당직자 몫이라 오늘 할 일에 넣지 않음 (2026-11-20 사용자)
+  // 요일 업무(wd: 부금독려방송 수·목)는 그 요일에만 (2026-11-25 사용자)
+  if(wk) for(const t of TL.filter(t=>t.g==="w"&&onDay(t,T0)!==false&&(!isDone(t,T0)||doneToday(t,T0)))) items.push({t,d:T0,cls:"",bd:onDay(t,T0)?"오늘 방송":"이번 주"});
+  // 직접 적은 일정도 같은 줄로 (못 한 지난 일정 → 빨강, 오늘 일정 → 주황). 완료 체크는 원래 업무와 같게 (2026-11-30 사용자)
+  for(const x of evOverdue()) items.push({v:x.v,d:x.d,cls:"over",bd:md(x.d)+" · "+Math.round((T0-x.d)/864e5)+"일 지남"});
+  const today=userEvents().filter(v=>evOn(v,T0));
+  for(const v of today.filter(v=>!isVac(v))) items.push({v,d:T0,cls:"td",bd:"오늘 일정"});
+  const vacs=today.filter(isVac);
+  const xDone=x=>x.v?evDone(x.v,x.d):isDone(x.t,x.d);
+  items.sort((a,b)=>(a.cls==="over"?0:a.cls==="td"?1:2)-(b.cls==="over"?0:b.cls==="td"?1:2));
+  const left=items.filter(x=>!xDone(x)),over=items.filter(x=>x.cls==="over").length;
+  document.getElementById("hday").textContent=(T0.getMonth()+1)+"월 "+T0.getDate()+"일 "+WD[T0.getDay()]+"요일";
+  document.querySelector(".todaybox").classList.toggle("alert",over>0);
+  document.getElementById("hsum").textContent=!items.length?(wk?"오늘 날짜가 정해진 업무 없음":"주말입니다"):left.length?"오늘 할 일 "+left.length+"개 남음"+(over?" · 못 한 날짜 업무 "+over+"개":""):"오늘 할 일 모두 끝 👍";
+  const box=document.getElementById("tlist");box.innerHTML="";
+  if(items.length&&!left.length) box.append(el("div","alldone","✓ 오늘 할 일을 모두 체크했습니다"));
+  for(const x of items){
+    const done=xDone(x),r=el("div","ti "+x.cls+(x.v?" tev":"")+(done?" done":""));
+    const c=el("input");c.type="checkbox";c.checked=done;r.append(c);
+    r.append(el("span","nm",x.v?evText(x.v):x.t.n));r.append(el("span","bd",done?"완료":x.bd));
+    if(x.v){r.append(penBtn(x.d,x.v));r.onclick=()=>evToggle(x.v,x.d);}
+    else r.onclick=()=>toggle(x.t,x.d);
+    box.append(r);
+  }
+  // 오늘 휴가: 체크 없이 맨 아래 (누르면 고치기)
+  for(const v of vacs){
+    const r=el("div","ti tvac"+(v.ty==="t"?" trip":""));r.append(el("span","nm",evText(v)));r.append(el("span","bd",v.ty==="t"?"출장":"휴가"));
+    r.title="눌러서 수정·삭제";r.onclick=()=>openEd(T0,v);box.append(r);
+  }
+  const tb=document.getElementById("tiles");tb.innerHTML="";
+  const M=T0.getMonth()+1,Q=Math.ceil(M/3);
+  for(const [g,label] of [["m",M+"월"],["q",Q+"분기 ("+(Q*3-2)+"~"+(Q*3)+"월)"],["h",(M<=6?"상반기 (1~6월)":"하반기 (7~12월)")],["y",T0.getFullYear()+"년 (연간·계획서)"]]){
+    const ts=TL.filter(t=>g==="y"?(t.g==="y"||t.g==="p"):t.g===g),dn=ts.filter(t=>isDone(t,T0)).length,rest=ts.length-dn;
+    const tl=el("div","tile"+(rest?"":" full"));
+    tl.append(el("span","lb",label));
+    const nb=el("span","nb",rest?String(rest):"완료");if(rest)nb.append(el("small",null,"개 남음 / "+ts.length));tl.append(nb);
+    const pb=el("div","pb"),i=el("i");i.style.width=(dn*100/ts.length)+"%";pb.append(i);tl.append(pb);
+    tl.onclick=()=>{tab=g;try{localStorage.setItem("g4_year_tab",g);}catch(e){}render();document.getElementById("tabs").scrollIntoView({behavior:"smooth"});};
+    tb.append(tl);
+  }
+}
+// 그날 정해진 업무 전체 (달력 '+N개 더') — 눌러서 체크, 창은 그대로
+function dayTasks(d,list){
+  const bg=el("div","edbg"),box=el("div","ed"),close=()=>bg.remove();
+  const draw=()=>{box.innerHTML="";box.append(el("h3",null,md(d)+" ("+WD[d.getDay()]+") 업무 "+list.length+"개"));
+    for(const o of list){const done=isDone(o.t,o.date),r=el("div","ui"+(done?" done":""));const c=el("input");c.type="checkbox";c.checked=done;
+      const p=taskPen(o.t,o.date);p.onclick=x=>{x.stopPropagation();close();taskEd(o.t,o.date);};
+      r.append(c,el("span","nm",o.t.n),tags(o.t),p);r.title="눌러서 완료 표시";r.onclick=()=>{toggle(o.t,o.date);draw();};box.append(r);}
+    const bt=el("div","bt"),c=el("button","pri","닫기");c.onclick=close;bt.append(c);box.append(bt);};
+  draw();bg.append(box);bg.onclick=e=>{if(e.target===bg)close();};document.body.append(bg);
+}
+// ── 정해진 업무 수정·삭제 (2026-12-01 사용자) ──
+// 원래 목록(TASKS)은 그대로 두고 바꾼 것만 공용 기록에 올림(일정과 같은 길) → 모든 PC에 같이 보이고 '원래대로'로 되돌림
+// tx:아이디 = {n 이름, note 메모, r 날짜 규칙} 또는 {del:1} · txd:아이디@날짜 = 그날만 뺌
+// 체크 기록 키(아이디@기간)는 그대로라 고쳐도 체크가 안 풀림
+function txOf(id){try{return JSON.parse(store["tx:"+id]||"null");}catch(e){return null;}}
+function buildTL(){TL=[];for(const t of TASKS){const o=txOf(t.id);if(o&&o.del)continue;
+  TL.push(o?Object.assign({},t,o.n?{n:o.n}:{},o.note!=null?{note:o.note}:{},o.r?{r:o.r}:{}):t);}}
+const skipped=(t,d)=>!!store["txd:"+t.id+"@"+ymd(d)];
+function txSave(k,v){if(v==null)delete store[k];else store[k]=typeof v==="string"?v:JSON.stringify(v);saveStore();render();syncPush({op:"task",k,on:v!=null,date:v==null?"":store[k]});}
+function taskPen(t,d){const p=el("button","pen","✎");p.type="button";p.title="이 업무 수정·삭제";p.onclick=x=>{x.stopPropagation();taskEd(t,d);};return p;}
+// 날짜 규칙 중 '일'을 바꿀 수 있는 것: m:N 매월 · ym:달:N 해당 달 · y:M-D 매년 (말일·셋째 주 수요일·연휴는 그대로)
+function ruleDay(r){if(!r)return null;const a=r.split(":");
+  if(a[0]==="m"&&/^\d+$/.test(a[1]))return{kind:"m",day:+a[1]};
+  if(a[0]==="ym")return{kind:"ym",day:+a[2],ms:a[1]};
+  if(a[0]==="y"){const[mm,dd]=a[1].split("-").map(Number);return{kind:"y",m:mm,day:dd};}
+  return null;}
+function taskEd(t,d){
+  const bg=el("div","edbg"),box=el("div","ed"),close=()=>bg.remove();
+  const base=TASKS.find(x=>x.id===t.id)||t,o=txOf(t.id);
+  box.append(el("h3",null,"정해진 업무 수정"));
+  box.append(el("div","lbl","업무 이름"));const nm=el("input");nm.maxLength=80;nm.value=t.n;box.append(nm);
+  box.append(el("div","lbl","메모 (안 써도 됨)"));const nt=el("input");nt.maxLength=80;nt.value=t.note||"";box.append(nt);
+  const rd=ruleDay(t.r);let dm=null,dd=null;
+  if(rd){box.append(el("div","lbl",rd.kind==="y"?"날짜 (매년)":rd.kind==="ym"?"날짜 ("+rd.ms.replace(/,/g,"·")+"월)":"날짜 (매월)"));const row=el("div","tm");
+    if(rd.kind==="y"){dm=el("select");for(let i=1;i<=12;i++){const op=el("option",null,i+"월");op.value=i;dm.append(op);}dm.value=rd.m;row.append(dm);}
+    dd=el("select");for(let i=1;i<=31;i++){const op=el("option",null,i+"일");op.value=i;dd.append(op);}dd.value=rd.day;row.append(dd);box.append(row);}
+  else if(t.r)box.append(el("div","hint","날짜 규칙(말일·셋째 주 등)은 여기서 바꾸지 않습니다."));
+  const msg=el("div","hint err"),bt=el("div","bt");
+  let armed=false;const del=el("button","del","업무 삭제");
+  del.onclick=()=>{if(!armed){armed=true;del.textContent="한 번 더 누르면 삭제";msg.textContent="달력·체크리스트에서 이 업무가 모두 빠집니다. 체크리스트 아래 '지운 업무'에서 되살릴 수 있습니다.";return;}
+    txSave("tx:"+t.id,{del:1});close();};
+  bt.append(del);
+  if(d&&t.r){const sk=el("button",null,md(d)+"만 빼기");sk.title="이 날짜에서만 빼고 다른 달은 그대로";sk.onclick=()=>{txSave("txd:"+t.id+"@"+ymd(d),ymd(T0));close();};bt.append(sk);}
+  if(o){const rs=el("button",null,"원래대로");rs.title="처음 목록 그대로: "+base.n;rs.onclick=()=>{txSave("tx:"+t.id,null);close();};bt.append(rs);}
+  const c=el("button",null,"취소");c.onclick=close;const s=el("button","pri","저장");
+  s.onclick=()=>{const n=nm.value.trim();if(!n){nm.focus();return;}
+    const v={};if(n!==base.n)v.n=n;if(nt.value.trim()!==(base.note||""))v.note=nt.value.trim();
+    if(rd){const r=rd.kind==="m"?"m:"+dd.value:rd.kind==="ym"?"ym:"+rd.ms+":"+dd.value:"y:"+dm.value+"-"+dd.value;if(r!==base.r)v.r=r;}
+    txSave("tx:"+t.id,Object.keys(v).length?v:null);close();};
+  bt.append(c,s);
+  box.append(el("div","hint","모든 직원 PC에 같이 바뀝니다. (아침 08:50 알림 카드는 원래 목록 기준)"),msg,bt);
+  bg.append(box);bg.onclick=e=>{if(e.target===bg)close();};box.onkeydown=e=>{if(e.key==="Escape")close();};document.body.append(bg);nm.focus();
+}
+// 지운 업무 · 뺀 날짜 되살리기 (체크리스트 아래, 있을 때만)
+function renderRemoved(){
+  const box=document.getElementById("removed");box.innerHTML="";
+  const items=[],from=ymd(new Date(T0.getFullYear(),T0.getMonth()-1,1));
+  for(const t of TASKS){const o=txOf(t.id);if(o&&o.del)items.push({lb:t.n+" — 업무 지움",k:"tx:"+t.id});}
+  for(const k in store){if(!k.startsWith("txd:"))continue;const[id,dt]=k.slice(4).split("@");const t=TASKS.find(x=>x.id===id);
+    if(t&&dt>=from)items.push({lb:t.n+" — "+(+dt.slice(5,7))+"."+(+dt.slice(8))+"만 뺌",k});}
+  box.hidden=!items.length;if(!items.length)return;
+  box.append(el("div","lbl","지운 업무 · 뺀 날짜 "+items.length+"개"));
+  for(const x of items){const r=el("div","rmrow");r.append(el("span",null,x.lb));const b=el("button",null,"되살리기");b.onclick=()=>txSave(x.k,null);r.append(b);box.append(r);}
+}
+// 머리줄: 오늘·내일 당직
+function renderDuty(){
+  const b=document.getElementById("dutynow"),t1=new Date(T0);t1.setDate(t1.getDate()+1);
+  const a=duty(T0),n=duty(t1);b.hidden=!a&&!n;b.innerHTML="";
+  if(a){b.append("오늘 당직 ");b.append(el("b",null,a.name+(a.memo?" · "+a.memo:"")));}
+  if(n)b.append(el("span","nx",(a?"· ":"")+"내일 "+n.name));
+}
+function render(){buildTL();renderDuty();renderRemoved();document.getElementById("today").textContent="오늘 "+T0.getFullYear()+"."+md(T0)+" ("+WD[T0.getDay()]+")";renderHero();renderUp();renderCal();renderTabs();}
+document.getElementById("pm").onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()-1,1);renderCal();};
+document.getElementById("nm").onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()+1,1);renderCal();};
+document.getElementById("tm").onclick=()=>{calM=new Date(T0.getFullYear(),T0.getMonth(),1);renderCal();};
+// 처음 연결 때 이 PC에만 있던 체크를 시트로 올림 (한 번만)
+try{if(!localStorage.getItem("g4_year_mig")){syncQSave(syncQ().concat(Object.keys(store).map(k=>({op:"task",k,on:true,date:store[k]}))));localStorage.setItem("g4_year_mig","1");}}catch(e){}
+render();renderSync();
+// 직원용: 지난번 받은 업무 목록·당직표로 먼저 그림 (인터넷이 안 될 때도) → 그다음 시트 확인
+(async()=>{if(STAFF){const c=blobCache().year;if(c&&await yearApply(c.data))render();}syncFlush();})();
+// 다른 PC가 체크한 것: 1분마다, 창으로 돌아올 때 다시 읽음
+setInterval(syncFlush,60000);
+window.addEventListener("focus",syncFlush);
+</script>
+</body>
+</html>
